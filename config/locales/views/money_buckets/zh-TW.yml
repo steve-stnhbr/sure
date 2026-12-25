@@ -1,0 +1,7 @@
+zh-TW:
+  money_buckets:
+    title: 錢一目了然
+    available: 可用
+    scheduled: 待支付
+    being_saved: 為目標獻存
+    free_to_use: 可自由支出

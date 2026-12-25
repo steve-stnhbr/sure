@@ -1,0 +1,16 @@
+<%# locals: (bucket:) %>
+<%# The four money-at-a-glance buckets, rendered in the fixed `Money::Bucket`
+    order: available, scheduled, being_saved, free_to_use. The money math lives
+    only in the PORO; this partial is the single rendering of its labeled rows,
+    shared verbatim between the mobile bottom sheet and the desktop surface, so
+    the two can never drift apart. %>
+<%= tag.dl class: "space-y-2" do %>
+  <% bucket.to_a.each do |key, amount| %>
+    <%= render DS::DetailRow.new(
+          label: t("money_buckets.#{key}"),
+          value: format_money(amount, precision: 0),
+          align: :center,
+          value_class: "privacy-sensitive tabular-nums"
+        ) %>
+  <% end %>
+<% end %>

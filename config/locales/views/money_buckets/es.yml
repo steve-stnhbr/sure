@@ -1,0 +1,7 @@
+es:
+  money_buckets:
+    title: Tu dinero de un vistazo
+    available: Disponible
+    scheduled: Pagos pendientes
+    being_saved: Apartado para metas
+    free_to_use: Libre para gastar

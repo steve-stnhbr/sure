@@ -1,0 +1,11 @@
+<%# The mobile response half of the money-at-a-glance surface: Turbo fills this
+    into the `sheet` frame on the first tap of the floating pill
+    (layouts/shared/_money_bucket_pill), so a dashboard page load never pays
+    for it. The dialog film auto-opens the sheet on arrival, closing works
+    with Esc, the close button or a tap on the backdrop. %>
+<%= render DS::Sheet.new(frame: "sheet", auto_open: true) do |sheet| %>
+  <% sheet.with_header(title: t("money_buckets.title")) %>
+  <% sheet.with_body do %>
+    <%= render "money_buckets/breakdown", bucket: @bucket %>
+  <% end %>
+<% end %>
