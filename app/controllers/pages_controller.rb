@@ -20,12 +20,17 @@ class PagesController < ApplicationController
     "cashflow_donut"     => { col_span: "single", grow: false, min_height: 0 },
     "investment_summary" => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
     "net_worth_chart"    => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
-    "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
+    "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "recent_transactions" => { col_span: "single", grow: false, min_height: 0 }
   }.freeze
 
   # Number of consecutive months (ending at the selected month) shown as
   # bars in the "money_flow" dashboard widget.
   MONEY_FLOW_CHART_MONTHS = 6
+
+  # Number of confirmed entries listed in the "recent_transactions"
+  # dashboard widget.
+  RECENT_TRANSACTIONS_LIMIT = 6
 
   # Query params that shape what the dashboard shows without being saved
   # anywhere. Customize mode, the period picker and each widget's own month
@@ -281,6 +286,17 @@ class PagesController < ApplicationController
             visible: @accounts.any?,
             collapsible: true
           }
+        },
+        "recent_transactions" => -> {
+          {
+            key: "recent_transactions",
+            title: "pages.dashboard.recent_transactions.title",
+            partial: "pages/dashboard/recent_transactions",
+            layout: section_layout("recent_transactions"),
+            locals: { entries: recent_dashboard_transactions, period: @period },
+            visible: @accounts.any?,
+            collapsible: true
+          }
         }
       }
     end
@@ -304,6 +320,39 @@ class PagesController < ApplicationController
 
     def investment_summary_available?
       @accounts.any? && @investment_statement.investment_accounts.any?
+    end
+
+    # The rows the "recent_transactions" widget lists: this family's confirmed
+    # transactions inside the dashboard period, newest first. The query mirrors
+    # the transactions index seen through the widget's "See all" drill-down
+    # (visible accounts, confirmed status, the same dates), so the six rows
+    # tallied here match the rows that page would list at the top.
+    #
+    # `preload` rather than `includes`: the entries scope already joins
+    # accounts (through association + Entry.visible), and mixing :account in
+    # an `includes` next to the polymorphic :entryable makes Rails switching
+    # the whole list to joins, which cannot load a polymorphic association.
+    # `preload` keeps the load as separate queries.
+    def recent_dashboard_transactions
+      entries = Current.family.entries
+        .where(entryable_type: "Transaction")
+        .visible
+        .excluding_pending
+        .reverse_chronological
+        .where(date: @period.date_range)
+        .preload(
+          :account,
+          entryable: {
+            Transaction: [
+              :category, { merchant: { logo_attachment: :blob } }, :tags,
+              { transfer_as_outflow: { inflow_transaction: { entry: :account } } },
+              { transfer_as_inflow: { inflow_transaction: { entry: :account }, outflow_transaction: [ :category, { entry: :account } ] } }
+            ]
+          }
+        )
+        .limit(RECENT_TRANSACTIONS_LIMIT)
+
+      Transaction::ActivitySecurityPreloader.new(entries).preload
     end
 
     # Use IncomeStatement for all cashflow data (now includes categorized trades)

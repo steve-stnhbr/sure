@@ -380,6 +380,93 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal [], @user.reload.dashboard_hidden_sections
   end
 
+  test "dashboard lists up to six confirmed entries in recent transactions, newest first" do
+    # A custom period free of fixture entries, so every row in the widget comes
+    # from the entries this test creates. The default 30-day period would mix
+    # in the "transaction" and "transfer_*" fixtures, whose inter-row order
+    # isn't stable (both legs share a date).
+    start_date, end_date = 12.days.ago.to_date, 5.days.ago.to_date
+    (5..12).each { |i| create_transaction(account: accounts(:depository), name: "Entry #{i} days ago", date: i.days.ago.to_date) }
+    pending = create_transaction(account: accounts(:depository), name: "Pending newest", date: 6.days.ago.to_date)
+    pending.entryable.update!(extra: { "plaid" => { "pending" => true } })
+    create_transaction(account: accounts(:depository), name: "Way before the period", date: 35.days.ago.to_date)
+
+    get root_path, params: { start_date: start_date, end_date: end_date }
+
+    assert_response :ok
+    assert_select "section[data-section-key='recent_transactions']"
+    assert_select "#recent-transactions-section", 1
+
+    # Newest first (same ordering as the index), the six most recent confirmed
+    # entries of the period: the limit drops "Entry 11/12 days ago", the pending
+    # "Pending newest" never made the list, and the 35-day-old entry falls
+    # outside the period like the fixture transactions do.
+    rendered_names = css_select("#recent-transactions-section a[data-clickable-row-target='link']").map(&:text)
+    assert_equal [ "Entry 5 days ago", "Entry 6 days ago", "Entry 7 days ago",
+                   "Entry 8 days ago", "Entry 9 days ago", "Entry 10 days ago" ], rendered_names
+  end
+
+  test "recent transactions widget shows on the default dashboard and links its rows through a confirmed-status, period drill-down" do
+    create_transaction(account: accounts(:depository), name: "Newest entry", date: Date.current)
+
+    get root_path
+
+    assert_response :ok
+    assert_select "section[data-section-key='recent_transactions']"
+    start_date = 30.days.ago.to_date
+    expected_path = transactions_path(q: { status: [ "confirmed" ], start_date: start_date, end_date: Date.current })
+    assert_select "#recent-transactions-section a[href='#{expected_path}']",
+      text: I18n.t("pages.dashboard.recent_transactions.see_all")
+  end
+
+  test "recent transactions widget shows its empty state when the period has no entries" do
+    get root_path, params: { start_date: 2.years.ago.to_date, end_date: (2.years.ago + 6.days).to_date }
+
+    assert_response :ok
+    assert_select "#recent-transactions-section", 1
+    assert_select "#recent-transactions-section p", text: I18n.t("pages.dashboard.recent_transactions.no_data")
+    assert_select "#recent-transactions-section a[data-clickable-row-target='link']", count: 0
+  end
+
+  test "recent transactions widget lists only the current family's entries" do
+    other_account = families(:empty).accounts.create!(name: "Other family checking", currency: "USD", balance: 100, accountable: Depository.new)
+    Entry.create!(account: other_account, name: "Other family entry", date: Date.current, currency: "USD", amount: 50, entryable: Transaction.new)
+    create_transaction(account: accounts(:depository), name: "Own family entry", date: Date.current)
+
+    get root_path
+
+    assert_response :ok
+    assert_select "#recent-transactions-section a[data-clickable-row-target='link']", text: "Own family entry"
+    assert_select "#recent-transactions-section a[data-clickable-row-target='link']", text: "Other family entry", count: 0
+  end
+
+  test "the dashboard keeps the no-accounts placeholder for a family without accounts" do
+    sign_in users(:empty)
+
+    get root_path
+
+    assert_response :ok
+    assert_select "p", text: I18n.t("pages.dashboard.no_accounts.title")
+    assert_select "section[data-section-key='recent_transactions']", count: 0
+  end
+
+  test "DASHBOARD_SECTION_LAYOUTS carries every widget's documented shape" do
+    expected = {
+      "insights_feed"       => { col_span: "full",   grow: false, min_height: 0,   width_toggle: true },
+      "cashflow_sankey"     => { col_span: "full",   grow: false, min_height: 384, width_toggle: true },
+      "money_flow"          => { col_span: "single", grow: false, min_height: 0,   width_toggle: true },
+      "spending_trend"      => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
+      "outflows_donut"      => { col_span: "single", grow: false, min_height: 0 },
+      "cashflow_donut"      => { col_span: "single", grow: false, min_height: 0 },
+      "investment_summary"  => { col_span: "single", grow: false, min_height: 0,   width_toggle: true },
+      "net_worth_chart"     => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
+      "balance_sheet"       => { col_span: "single", grow: false, min_height: 0,   width_toggle: true },
+      "recent_transactions" => { col_span: "single", grow: false, min_height: 0 }
+    }
+
+    assert_equal expected, PagesController::DASHBOARD_SECTION_LAYOUTS
+  end
+
   test "update_preferences ignores malformed dashboard_section_layout without erroring" do
     assert_no_changes -> { @user.reload.dashboard_section_height("net_worth_chart") } do
       patch "/dashboard/preferences", params: {

@@ -1,0 +1,34 @@
+<%# locals: (entries:, period:) %>
+
+<%# Mirrors the outflows/insights-feed list idiom: an inset well, an uppercase
+    mini-header with the row count on the left and a drill-down link on the
+    right, and the shared transaction rows inside (`entries/_entry`, the full
+    row variant — no widget-specific row markup here). The link carries the
+    same filters that picked the rows — confirmed status and the dashboard
+    period — so the index opens on exactly what the widget lists. %>
+<div id="recent-transactions-section" class="px-4">
+  <% if entries.any? %>
+    <div class="bg-container-inset rounded-xl p-1">
+      <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+        <p><%= t(".transactions") %><span class="text-subdued mx-1">&middot;</span><%= entries.size %></p>
+
+        <%= render DS::Link.new(
+          text: t(".see_all"),
+          href: transactions_path(q: { status: [ "confirmed" ], start_date: period.date_range.begin, end_date: period.date_range.end }.compact),
+          variant: "ghost",
+          size: "sm",
+          frame: "_top",
+          class: "normal-case"
+        ) %>
+      </div>
+
+      <div class="shadow-border-xs rounded-lg bg-container text-sm">
+        <% entries.each do |entry| %>
+          <%= render partial: "entries/entry", locals: { entry: entry } %>
+        <% end %>
+      </div>
+    </div>
+  <% else %>
+    <p class="text-sm text-secondary text-center py-8"><%= t(".no_data") %></p>
+  <% end %>
+</div>
