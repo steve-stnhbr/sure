@@ -63,6 +63,43 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#netWorthChart[data-time-series-chart-selectable-value='true'][draggable='false']"
   end
 
+  test "net worth widget folds its tiers into the width its card actually has" do
+    get root_path
+
+    assert_response :ok
+
+    # The card is the container its tiers respond to, not the viewport.
+    root_classes = css_select("#net-worth-chart").first["class"].split
+    assert_includes root_classes, "@container"
+
+    # Every tier stays in the DOM, gated on the card's width: the headline
+    # figure renders at every size; the trend summary joins it from @md
+    # (28rem) and the chart from @lg (32rem), the container steps the
+    # dashboard's investment summary card already uses.
+    trend_classes = css_select("#net-worth-chart .space-y-2 > div").first["class"].split
+    assert_equal %w[hidden @md:block].sort, trend_classes.sort
+
+    chart_classes = css_select("#netWorthChart").first["class"].split
+    assert_includes chart_classes, "hidden"
+    assert_includes chart_classes, "@lg:block"
+  end
+
+  test "net worth widget headline figure and label stay unchanged on the dashboard" do
+    get root_path
+
+    assert_response :ok
+
+    # The figure the S/M/L tiers share, straight from the balance sheet the
+    # section already hands the partial.
+    expected = @family.balance_sheet(user: @user).net_worth_series(period: Period.last_30_days).trend.current.format
+    assert_equal expected, css_select("#net-worth-chart .text-3xl").first.text.strip
+
+    # The label the compact card pairs its figure with is the section header,
+    # which renders at every card width, unchanged from its layout before.
+    section = css_select("section[data-sortable-list-id='net_worth_chart']").first
+    assert_equal I18n.t("pages.dashboard.net_worth_chart.title"), css_select(section, "h2").first.text.strip
+  end
+
   test "dashboard has no chat sidebar or toggle when the assistant type is mcp_only" do
     get root_path
     assert_select "#chat-container", count: 1

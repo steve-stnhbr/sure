@@ -1,6 +1,11 @@
 <%# locals: (balance_sheet:, period:, **args) %>
 
-<div id="net-worth-chart">
+<%# The card its section renders is the container: @container makes the tiers
+    below respond to the width the masonry gives the widget, not the viewport.
+    The figure renders at every size; the trend summary joins it from @md
+    (28rem) and the chart from @lg (32rem), the container steps the
+    dashboard's investment summary card already uses. %>
+<div id="net-worth-chart" class="@container">
   <% series = balance_sheet.net_worth_series(period: period) %>
   <div class="flex justify-between gap-4 px-4">
     <div class="space-y-2">
@@ -8,7 +13,9 @@
         <p class="text-primary -space-x-0.5 text-3xl font-medium privacy-sensitive <%= "animate-pulse" if balance_sheet.syncing? %>">
           <%= series.trend.current.format %>
         </p>
-        <%= render partial: "shared/trend_change", locals: { trend: series.trend, comparison_label: period.comparison_label } %>
+        <div class="hidden @md:block">
+          <%= render partial: "shared/trend_change", locals: { trend: series.trend, comparison_label: period.comparison_label } %>
+        </div>
       <% else %>
         <p class="text-sm text-secondary"><%= t(".data_not_available") %></p>
       <% end %>
@@ -18,14 +25,14 @@
   <% if series.any? %>
     <div
     id="netWorthChart"
-    class="w-full min-h-52 privacy-sensitive"
+    class="w-full min-h-52 privacy-sensitive hidden @lg:block"
     style="height: var(--dash-widget-h, 13rem);"
     data-controller="time-series-chart"
     data-time-series-chart-data-value="<%= series.to_json %>"
     data-time-series-chart-selectable-value="true"
     draggable="false"></div>
   <% else %>
-    <div class="w-full h-full flex items-center justify-center">
+    <div class="w-full h-full hidden @lg:flex items-center justify-center">
       <p class="text-secondary text-sm"><%= t(".data_not_available") %></p>
     </div>
   <% end %>
