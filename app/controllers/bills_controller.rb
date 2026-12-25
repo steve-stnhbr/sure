@@ -10,6 +10,11 @@ class BillsController < ApplicationController
   LIFECYCLE_STATUSES = { "paused" => %w[inactive paused], "ended" => %w[ended] }.freeze
   LIFECYCLE_FILTERS = LIFECYCLE_STATUSES.keys.freeze
   STATUS_FILTERS = (PAYMENT_FILTERS + LIFECYCLE_FILTERS).freeze
+  # The subscriptions view's status select ends with the two questions its
+  # advisory strip asks, instead of a second filter whose values only the
+  # strip's links ever set.
+  SUBSCRIPTION_ADVISORY_FILTERS = %w[price_up stale].freeze
+  SUBSCRIPTION_STATUS_FILTERS = (STATUS_FILTERS + SUBSCRIPTION_ADVISORY_FILTERS).freeze
   # Enough to answer "what happens next" without becoming a second bill list.
   NEXT_UP_LIMIT = 4
   # Six covers a month of weekly paydays with room for a leading bridge.
@@ -19,12 +24,7 @@ class BillsController < ApplicationController
   # The pay-run workspace, built on occurrence rows rather than series
   # projections, so every row has a real due date and payment state.
   def index
-    if params[:view] == "subscriptions"
-      redirect_to bills_path(view: "all", q: { bill_type: "subscription" })
-      return
-    end
-
-    @view = %w[all calendar paycheck].include?(params[:view]) ? params[:view] : "overview"
+    @view = %w[all calendar paycheck subscriptions].include?(params[:view]) ? params[:view] : "overview"
 
     # An upgraded instance can arrive with series but no occurrence rows,
     # because nothing under the old build ever materialized them. One inline,
@@ -49,6 +49,10 @@ class BillsController < ApplicationController
     when "paycheck"
       load_paycheck_plan
       render :paycheck
+      return
+    when "subscriptions"
+      load_subscriptions
+      render :subscriptions
       return
     end
 
@@ -353,7 +357,12 @@ class BillsController < ApplicationController
                                                 .ended
                                                 .exists?
 
-      load_subscription_rollup if bill_type == "subscription"
+      # The Subscriptions tab: the rollup and the price-change feed ride All
+      # bills' subscription filter rather than having views of their own.
+      if bill_type == "subscription"
+        load_subscription_rollup(@all_series)
+        load_recent_subscription_price_changes
+      end
     end
 
     # Payment state lives on the occurrence and is derived from dates and
@@ -374,11 +383,60 @@ class BillsController < ApplicationController
       end
     end
 
-    # What the Subscriptions tab existed to answer. It was a filter promoted to
-    # navigation -- bill_type: subscription, which All bills already offered --
-    # so the rollup now rides the filter instead of a destination of its own.
-    def load_subscription_rollup
-      subscriptions = @all_series.select { |series| series.bill_type == "subscription" }
+    # The subscriptions segment. Subscriptions only, so it reuses the searching,
+    # lifecycle and payment-state filters All bills follows and adds its own
+    # advisory questions (price changes, stale payments, unconfirmed series).
+    # The rollup counts the list it shows, after the filters, not the whole
+    # family's subscriptions.
+    def load_subscriptions
+      scope = Current.family.recurring_transactions
+                     .accessible_by(Current.user)
+                     .where(bill_type: "subscription")
+                     .includes(:recurrence_rules, :recurring_price_changes, :recurring_occurrences,
+                               merchant: { logo_attachment: :blob })
+
+      if (search = params.dig(:q, :search)).present?
+        pattern = "%#{ActiveRecord::Base.sanitize_sql_like(search)}%"
+        scope = scope.left_joins(:merchant)
+                     .where("recurring_transactions.name ILIKE :p OR merchants.name ILIKE :p", p: pattern)
+      end
+
+      status = params.dig(:q, :status)
+
+      if status.presence_in(LIFECYCLE_FILTERS)
+        scope = scope.where(status: LIFECYCLE_STATUSES.fetch(status))
+      else
+        scope = scope.where.not(status: :ended)
+      end
+
+      @subscriptions = case params.dig(:q, :sort)
+      when "name"   then scope.order(:name, :amount).to_a
+      when "amount" then scope.order(amount: :desc).to_a
+      else scope.order(status: :asc, next_expected_date: :asc).to_a
+      end
+
+      @subscriptions = filter_by_payment_state(@subscriptions, status) if status.presence_in(PAYMENT_FILTERS)
+
+      @subscription_advisory = RecurringTransaction::SubscriptionAdvisory.new(Current.family, Current.user)
+
+      if status.in?(SUBSCRIPTION_ADVISORY_FILTERS)
+        ids = status == "price_up" ? @subscription_advisory.price_hike_series_ids : @subscription_advisory.stale_series_ids
+        @subscriptions.select! { |series| ids.include?(series.id) }
+      end
+
+      load_subscription_rollup(@subscriptions)
+
+      # The row's next occurrence, for the next due date, the payment state
+      # and the pay verb: like the All bills list, one grouped sum per row.
+      preload_allocation_sums(@subscriptions.map(&:current_occurrence).compact)
+    end
+
+    # The totals for the Subscriptions tab. The bill_type: subscription filter
+    # was once a navigation target and All bills was its only home, so both
+    # callers pass the list they show and the rollup follows whatever filter
+    # situation the segment is in.
+    def load_subscription_rollup(bills)
+      subscriptions = bills.select { |series| series.bill_type == "subscription" }
       active = subscriptions.select(&:active?)
       monthly, unconvertible = total_of_series(active) { |series| series.monthly_equivalent_amount.abs }
 
@@ -388,7 +446,12 @@ class BillsController < ApplicationController
         active_count: active.size,
         unconvertible: unconvertible
       }
+    end
 
+    # The historical price-change feed the All bills table shows when its
+    # subscription filter is on. The subscriptions view keeps its price news
+    # on the strip and on the rows' badges, so it does not render it.
+    def load_recent_subscription_price_changes
       @recent_price_changes = RecurringPriceChange
                                 .joins(:recurring_transaction)
                                 .merge(RecurringTransaction.accessible_by(Current.user))

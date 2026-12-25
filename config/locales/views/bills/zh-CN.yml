@@ -155,6 +155,7 @@ zh-CN:
       calendar: 日历
       paycheck: 收入规划
       all: 全部账单
+      subscriptions: 订阅
     pay_period:
       paycheck_on: "发薪日 %{date}"
       before_next_paycheck: 下次发薪日前
@@ -263,6 +264,20 @@ zh-CN:
         income: 收入
         transfer: 转账
         other: 其他
+    subscriptions_advisory_strip:
+      price_up: "价格上涨 · %{count}"
+      unconfirmed: "待审核 · %{count}"
+      stale: "90 天内无付款 · %{count}"
+    subscriptions:
+      search_placeholder: 搜索订阅
+      current: 当前订阅
+      status_price_up: 价格上涨
+      status_stale: 90 天内无付款
+      price_up: "涨价 %{percent}%"
+      price_down: "降价 %{percent}%"
+      empty_title: 暂无订阅
+      empty_description: 自动识别的定期付款确认后即出现在此列表中，你也可以手动添加一条，提前知道下次的扣款。
+
     show:
       edit: 编辑账单
     index:

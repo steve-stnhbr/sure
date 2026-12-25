@@ -140,6 +140,7 @@ tr:
       calendar: Takvim
       paycheck: Gelir planı
       all: Tüm faturalar
+      subscriptions: Abonelikler
     pay_period:
       paycheck_on: Maaş %{date}
       before_next_paycheck: Bir sonraki maaşınızdan önce
@@ -248,6 +249,20 @@ tr:
         income: Gelir
         transfer: Transfer
         other: Diğer
+    subscriptions_advisory_strip:
+      price_up: "Hareket yükseldi · %{count}"
+      unconfirmed: "Bekirimince gerekliyor · %{count}"
+      stale: "90 gün içinde ödeme yapılmadı · %{count}"
+    subscriptions:
+      search_placeholder: Aboneliklerini ara
+      current: Güncel abonelikler
+      status_price_up: Hareket yükseldi
+      status_stale: 90 gün içinde ödeme yapılmadı
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Henüz abonelik yok
+      empty_description: Tespit edilen tekrarlayan ödermeler, themin girdiyince basta buraya gelirse başlar. Gelecek kesaplayıcıyı takip etmek için vermemden de ekleyebilirsiniz.
+
     show:
       edit: Faturayı düzenle
     index:

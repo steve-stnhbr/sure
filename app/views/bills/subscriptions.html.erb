@@ -1,0 +1,200 @@
+<div class="space-y-4 pb-6 lg:pb-12">
+  <%= render "bills/view_switcher", active: "subscriptions" %>
+
+  <%# The strip names the standing questions this page is for; nothing on it
+      requires a synthesis anyone could have done themselves. %>
+  <%= render "bills/subscriptions_advisory_strip", advisory: @subscription_advisory %>
+
+  <% if @subscriptions.any? %>
+    <%# The segment's own rollup, in the card shape the rest of the app uses.
+        Same figures All bills shows when its subscription filter is on, so
+        both segments answer "what is all this for". %>
+    <%= render DS::Card.new do %>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-3" data-testid="subscription-rollup">
+        <div class="space-y-1">
+          <p class="text-sm text-secondary"><%= t("bills.all.subscription_monthly") %></p>
+          <p class="text-primary font-medium text-xl privacy-sensitive">
+            <%= @subscription_rollup[:monthly] ? format_money(@subscription_rollup[:monthly]) : "–" %>
+          </p>
+          <% if @subscription_rollup[:unconvertible].positive? %>
+            <p class="text-xs text-warning"><%= t("bills.index.unconvertible", count: @subscription_rollup[:unconvertible]) %></p>
+          <% end %>
+        </div>
+        <div class="space-y-1">
+          <p class="text-sm text-secondary"><%= t("bills.all.subscription_annual") %></p>
+          <p class="text-primary font-medium text-xl privacy-sensitive">
+            <%= @subscription_rollup[:annual] ? format_money(@subscription_rollup[:annual]) : "–" %>
+          </p>
+        </div>
+        <div class="space-y-1">
+          <p class="text-sm text-secondary"><%= t("bills.all.subscription_active") %></p>
+          <p class="text-primary font-medium text-xl"><%= @subscription_rollup[:active_count] %></p>
+        </div>
+      </div>
+    <% end %>
+
+    <%# One card, like All bills: the filters live with the list they filter,
+        and the list sits inside it rather than straight on the page. %>
+    <div class="bg-container rounded-xl shadow-border-xs px-3 py-4 lg:p-4 space-y-4">
+      <%# The filters follow All bills' conventions field for field, minus the
+          type filter the segment makes redundant, plus the two states the
+          strip can pre-set for you. %>
+      <%= styled_form_with url: bills_path, method: :get, scope: :q,
+            data: { controller: "auto-submit-form" },
+            class: "flex flex-wrap items-center gap-2" do |form| %>
+        <%= hidden_field_tag :view, "subscriptions" %>
+        <%= render DS::SearchInput.new(
+              name: "q[search]",
+              value: params.dig(:q, :search),
+              placeholder: t(".search_placeholder"),
+              class: "grow max-w-xs",
+              data: { "auto-submit-form-target": "auto" }) %>
+        <% option_labels = { "price_up" => t(".status_price_up"), "stale" => t(".status_stale") } %>
+        <%= form.select :status,
+              options_for_select(
+                [ [ t(".current"), "" ] ] + BillsController::SUBSCRIPTION_STATUS_FILTERS.map do |status|
+                  [ option_labels[status] || t("bills.all.status_filters.#{status}"), status ]
+                end,
+                params.dig(:q, :status)
+              ),
+              { container_class: "w-auto py-2.5" },
+              { class: "form-field__input w-auto", "data-auto-submit-form-target": "auto" } %>
+        <%= form.select :sort,
+              options_for_select(
+                [ [ t("bills.all.sort_due"), "" ], [ t("bills.all.sort_name"), "name" ], [ t("bills.all.sort_amount"), "amount" ] ],
+                params.dig(:q, :sort)
+              ),
+              { container_class: "w-auto py-2.5" },
+              { class: "form-field__input w-auto", "data-auto-submit-form-target": "auto" } %>
+      <% end %>
+
+      <div class="@container">
+        <%# The same recipe as the bills rows and the All bills list: the face,
+            the name over what it is, the figure at the end, and a click
+            anywhere on the row opens the drawer. On a phone the list replaces
+            the table rather than squeezing it. %>
+        <div class="@2xl:hidden">
+          <% @subscriptions.each do |subscription| %>
+            <% occurrence = subscription.current_occurrence %>
+            <div class="flex items-center gap-3 py-3"
+                 data-controller="clickable-row"
+                 data-action="click->clickable-row#open">
+              <%= link_to bill_path(subscription), data: { turbo_frame: "drawer", turbo_prefetch: false, clickable_row_target: "link" }, class: "flex items-center gap-3 min-w-0 flex-1 rounded-lg focus-ring outline-offset-4" do %>
+                <%= render "bills/series_avatar", series: subscription %>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm font-medium <%= bills_series_tone(subscription) %> truncate hover:underline"><%= subscription.display_name %></p>
+                  <p class="text-xs text-secondary truncate"><%= bills_series_subline(subscription) %></p>
+                </div>
+                <div class="shrink-0 text-right">
+                  <p class="text-sm font-medium <%= bills_series_amount_tone(subscription) %> privacy-sensitive">
+                    <%= format_money(Money.new(subscription.amount.abs, subscription.currency)) %>
+                  </p>
+                  <% if subscription.active? %>
+                    <% if occurrence %>
+                      <p class="text-xs <%= "text-destructive" if occurrence.overdue? %>"><%= bills_row_date(occurrence) %></p>
+                    <% else %>
+                      <p class="text-xs text-secondary">–</p>
+                    <% end %>
+                  <% else %>
+                    <p class="text-xs">
+                      <%= render DS::Pill.new(label: t("recurring_transactions.status.#{subscription.status}"), tone: recurring_status_pill_tone(subscription.status), marker: false) %>
+                    </p>
+                  <% end %>
+                  <% if (change = bills_subscription_price_change(subscription)) %>
+                    <% percent = (change.shift * 100).round %>
+                    <div class="mt-1">
+                      <%= render DS::Pill.new(
+                            label: t(".price_#{percent.positive? ? 'up' : 'down'}", percent: percent.abs),
+                            tone: percent.positive? ? :warning : :success,
+                            marker: false) %>
+                    </div>
+                  <% end %>
+                </div>
+              <% end %>
+
+              <div class="shrink-0">
+                <%= render "bills/series_menu", series: subscription %>
+              </div>
+            </div>
+          <% end %>
+        </div>
+
+        <%= render DS::Table.new(
+              rows: @subscriptions,
+              inset: true,
+              label: t("bills.views.subscriptions"),
+              class: "hidden @2xl:block",
+              row_opts: ->(_subscription) { { data: { controller: "clickable-row", action: "click->clickable-row#open" } } }
+            ) do |table| %>
+          <% table.with_column(t("bills.all.col_name"), class: "w-full max-w-0") do |subscription| %>
+            <div class="flex items-center gap-3 @lg:gap-4">
+              <%= render "bills/series_avatar", series: subscription %>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <%= link_to subscription.display_name, bill_path(subscription), data: { turbo_frame: "drawer", turbo_prefetch: false, clickable_row_target: "link" }, class: "truncate font-medium #{bills_series_tone(subscription)} hover:underline" %>
+                  <% if (change = bills_subscription_price_change(subscription)) %>
+                    <% percent = (change.shift * 100).round %>
+                    <%= render DS::Pill.new(
+                          label: t(".price_#{percent.positive? ? 'up' : 'down'}", percent: percent.abs),
+                          tone: percent.positive? ? :warning : :success,
+                          marker: false) %>
+                  <% end %>
+                </div>
+                <p class="text-xs text-secondary truncate"><%= bills_series_subline(subscription) %></p>
+              </div>
+            </div>
+          <% end %>
+          <% table.with_column(t("bills.all.col_next"), class: "text-secondary") do |subscription| %>
+            <% occurrence = subscription.current_occurrence %>
+            <% if subscription.active? %>
+              <% if occurrence %>
+                <p class="<%= "text-destructive" if occurrence.overdue? %>">
+                  <%= bills_row_date(occurrence) %>
+                </p>
+                <% if occurrence.partially_paid? %>
+                  <span class="text-xs"><%= t("bills.attention.partial") %></span>
+                <% end %>
+              <% else %>
+                –
+              <% end %>
+            <% else %>
+              <%= render DS::Pill.new(label: t("recurring_transactions.status.#{subscription.status}"), tone: recurring_status_pill_tone(subscription.status), marker: false) %>
+            <% end %>
+          <% end %>
+          <% table.with_column(t("bills.all.col_amount"), numeric: true, class: "privacy-sensitive") do |subscription| %>
+            <% amount = Money.new(subscription.amount.abs, subscription.currency) %>
+            <span class="font-medium <%= bills_series_amount_tone(subscription) %>"><%= format_money(amount) %></span>
+          <% end %>
+          <%# Pay is the portal link the bills rows already offer; cancel sits
+              on the same menu every bill list has, so the actions reuse the
+              existing endpoints and their partials. %>
+          <% table.with_column(t("bills.all.col_actions"), align: :right) do |subscription| %>
+            <% if subscription.active? && (occurrence = subscription.current_occurrence) %>
+              <%= render "bills/row_action", occurrence: occurrence, drawer: false %>
+            <% end %>
+            <%= render "bills/series_menu", series: subscription %>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+  <% else %>
+    <% filtered = params.dig(:q, :search).present? || params.dig(:q, :status).present? %>
+    <%= render DS::EmptyState.new(
+          icon: "repeat",
+          title: filtered ? t("bills.all.no_matches_title") : t(".empty_title"),
+          description: t(filtered ? "bills.all.no_matches_description" : ".empty_description")
+        ) do |empty| %>
+      <% unless filtered %>
+        <% empty.with_action do %>
+          <%= render DS::Link.new(
+                text: t("bills.index.add_bill"),
+                icon: "plus",
+                variant: "primary",
+                href: new_recurring_transaction_path,
+                frame: :modal
+              ) %>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

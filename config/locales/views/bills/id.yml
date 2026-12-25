@@ -155,6 +155,7 @@ id:
       calendar: Kalender
       paycheck: Rencana pemasukan
       all: Semua tagihan
+      subscriptions: Langganan
     pay_period:
       paycheck_on: "Gaji %{date}"
       before_next_paycheck: Sebelum gaji Anda berikutnya
@@ -263,6 +264,20 @@ id:
         income: Pemasukan
         transfer: Transfer
         other: Lainnya
+    subscriptions_advisory_strip:
+      price_up: "Harga terkena · %{count}"
+      unconfirmed: "Perlu diperiksa · %{count}"
+      stale: "Tanpa pembayaran 90 hari · %{count}"
+    subscriptions:
+      search_placeholder: Cari langganan
+      current: Langganan aktif
+      status_price_up: Harga terkena
+      status_stale: Tanpa pembayaran 90 hari
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Belum ada langganan
+      empty_description: Pembayaran mendidiknya yang perlu disempat dan belum Anda disempat saat ini, serta entbelumnya barisnya direkam disempat dan seluruhnya ditangani. Selain itu, masih dihormati menambahkan ke luar menual.
+
     show:
       edit: Edit tagihan
     index:

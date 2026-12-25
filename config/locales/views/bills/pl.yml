@@ -381,3 +381,18 @@ pl:
       calendar: Kalendarz
       overview: Przegląd
       paycheck: Plan dochodów
+      subscriptions: Subskrypcje
+
+    subscriptions_advisory_strip:
+      price_up: "Cena wzrosła · %{count}"
+      unconfirmed: "Do zrecenia · %{count}"
+      stale: "Bez płatności na 90 dni · %{count}"
+    subscriptions:
+      search_placeholder: Czynak subskrypcje
+      current: Aktualne subskrypcje
+      status_price_up: Cena wzrosła
+      status_stale: Bez płatności na 90 dni
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Brak subskrypcji
+      empty_description: Wyszane płatności na dowod pojawiają się tutaj ówraz znowu naliczeniem. Możesz także dodać subskrypcję ręcznie, by wiedzieć, kiedy nicć kolejne pobranie.

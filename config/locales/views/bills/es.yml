@@ -143,6 +143,7 @@ es:
       calendar: Calendario
       paycheck: Plan de ingresos
       all: Todos los recibos
+      subscriptions: Suscripciones
     pay_period:
       paycheck_on: Nómina del %{date}
       before_next_paycheck: Antes de tu próxima nómina
@@ -251,6 +252,20 @@ es:
         income: Ingreso
         transfer: Transferencia
         other: Otro
+    subscriptions_advisory_strip:
+      price_up: "Subió el precio · %{count}"
+      unconfirmed: "Pendiente de revisión · %{count}"
+      stale: "Sin pagos en 90 días · %{count}"
+    subscriptions:
+      search_placeholder: Buscar suscripciones
+      current: Suscripciones actuales
+      status_price_up: Subió el precio
+      status_stale: Sin pagos en 90 días
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Aún no hay suscripciones
+      empty_description: Los pagos recurrentes detectados se confirman en esta lista con su precio actual; añade una a mano para vigilar el próximo cargo.
+
     show:
       edit: Editar recibo
     index:

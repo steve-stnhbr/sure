@@ -143,6 +143,7 @@ nl:
       calendar: "Kalender"
       paycheck: "Inkomstenplan"
       all: "Alle vaste lasten"
+      subscriptions: Abonnementen
     pay_period:
       paycheck_on: "Salaris %{date}"
       before_next_paycheck: "Vóór uw volgende salaris"
@@ -251,6 +252,20 @@ nl:
         income: "Inkomsten"
         transfer: "Overboeking"
         other: "Overig"
+    subscriptions_advisory_strip:
+      price_up: "Prijs stegen · %{count}"
+      unconfirmed: "Nader bekijken · %{count}"
+      stale: "Geen betaling in 90 dagen · %{count}"
+    subscriptions:
+      search_placeholder: Doorzoek abonnementen
+      current: Huidige abonnementen
+      status_price_up: Prijs stegen
+      status_stale: Geen betaling in 90 dagen
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Nog geen abonnementen
+      empty_description: Gedetecteerde vaste betalingen verschijnen hier, eenmaal bevestigd. Voeg er ook een handmatig toe om het volgende verloop te bewaken.
+
     show:
       edit: "Vaste last bewerken"
     index:

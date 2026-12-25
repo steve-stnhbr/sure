@@ -147,6 +147,7 @@ nb:
       calendar: Kalender
       paycheck: Inntektsplan
       all: Alle regninger
+      subscriptions: Abonnementene
     pay_period:
       paycheck_on: Lønn %{date}
       before_next_paycheck: Før neste lønning
@@ -255,6 +256,20 @@ nb:
         transfer: Overføring
         other: Annet
       dismissed_hidden_description: "Avviste regninger er skjult."
+    subscriptions_advisory_strip:
+      price_up: "Prisen økte · %{count}"
+      unconfirmed: "Mangler pørskuekst · %{count}"
+      stale: "Integre betaling 90 dager på · %{count}"
+    subscriptions:
+      search_placeholder: Søk abonnementene
+      current: Nåværende abonnementene
+      status_price_up: Prisen økte
+      status_stale: Integre betaling 90 dager på
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: No gjennom være abonnementer
+      empty_description: Funksjoner som økten betalingsregler dukker her ut, eller legg immanuel en egen for å fløydegjen deg som kommer videre.
+
     show:
       edit: Rediger regning
     index:
