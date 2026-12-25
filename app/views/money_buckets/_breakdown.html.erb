@@ -1,20 +1,16 @@
 <%# locals: (bucket:) %>
-
-<%# The four buckets in `to_a` order, the shared content of the desktop
-    popover and the future mobile sheet, so both surfaces never drift apart.
-    Money formats follow the dashboard's own conventions (format_money with
-    precision 0, amounts marked privacy-sensitive for privacy mode). %>
-<div data-testid="money-bucket-breakdown">
+<%# The four money-at-a-glance buckets, rendered in the fixed `Money::Bucket`
+    order: available, scheduled, being_saved, free_to_use. The money math lives
+    only in the PORO; this partial is the single rendering of its labeled rows,
+    shared verbatim between the mobile bottom sheet and the desktop surface, so
+    the two can never drift apart. %>
+<%= tag.dl class: "space-y-2" do %>
   <% bucket.to_a.each do |key, amount| %>
-    <div class="flex items-center justify-between gap-6 px-4 py-2" data-testid="money-bucket-<%= key %>">
-      <span class="inline-flex items-center gap-2 text-sm text-secondary">
-        <%= icon(MoneyBucketsHelper::BUCKET_ICONS.fetch(key), size: "sm") %>
-        <%= t("money_buckets.#{key}") %>
-      </span>
-
-      <span class="text-sm font-medium text-primary privacy-sensitive">
-        <%= format_money(amount, precision: 0) %>
-      </span>
-    </div>
+    <%= render DS::DetailRow.new(
+          label: t("money_buckets.#{key}"),
+          value: format_money(amount, precision: 0),
+          align: :center,
+          value_class: "privacy-sensitive tabular-nums"
+        ) %>
   <% end %>
-</div>
+<% end %>

@@ -1,6 +1,24 @@
-<%# Lazy body of the sidebar strip's popover. Turbo fills the matching
-    `<turbo-frame id='money_bucket_popover'>`; rendering the same frame for a
-    direct visit keeps one endpoint for the future mobile surface too. %>
+<%# The money-at-a-glance bucket breakdown serves both surfaces from one route:
+    the desktop sidebar strip's popover (Turbo frame `money_bucket_popover`,
+    filled lazily on first open) and the mobile floating pill's bottom sheet
+    (Turbo frame `sheet`, rendered beside `modal` and `drawer` in _htmldoc).
+    The request's Turbo-Frame header tells which surface asked, so each gets
+    the wrapper it needs. A direct visit renders the popover flavour: the same
+    frame the strip's lazy link fills without JS extras. %>
+<% if request.headers["Turbo-Frame"] == "sheet" %>
+<%# The mobile pill: the breakdown fills the empty sheet frame and the dialog
+    film auto-opens it on arrival (close works via Esc, the close button or a
+    tap on the backdrop). %>
+<%= render DS::Sheet.new(frame: "sheet", auto_open: true) do |sheet| %>
+  <% sheet.with_header(title: t("money_buckets.title")) %>
+  <% sheet.with_body do %>
+    <%= render "money_buckets/breakdown", bucket: @bucket %>
+  <% end %>
+<% end %>
+<% else %>
+<%# Desktop: the strip's popover fetches this URL into its frame on first
+    open only, so a dashboard page never pays for the breakdown. %>
 <%= turbo_frame_tag "money_bucket_popover" do %>
   <%= render "money_buckets/breakdown", bucket: @bucket %>
+<% end %>
 <% end %>
