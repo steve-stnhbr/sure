@@ -155,6 +155,7 @@ zh-TW:
       calendar: 行事曆
       paycheck: 收入規劃
       all: 所有帳單
+      subscriptions: 訂閱
     pay_period:
       paycheck_on: '%{date} 發薪'
       before_next_paycheck: 下次發薪前
@@ -263,6 +264,20 @@ zh-TW:
         income: 收入
         transfer: 轉帳
         other: 其他
+    subscriptions_advisory_strip:
+      price_up: "驗价提高 · %{count}"
+      unconfirmed: "待審核 · %{count}"
+      stale: "90 天內無付款 · %{count}"
+    subscriptions:
+      search_placeholder: 搜尋訂閱
+      current: 當前訂閱
+      status_price_up: 驗价提高
+      status_stale: 90 天內無付款
+      price_up: "驗价 %{percent}%"
+      price_down: "降美 %{percent}%"
+      empty_title: 暂時唔利有異己
+      empty_description: 發現進入的定伙會，持續付款今后便會超進來疇置中；你也可以自行加入一筆，提前知道下次扣清時間。
+
     show:
       edit: 編輯帳單
     index:

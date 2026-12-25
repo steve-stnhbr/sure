@@ -18,6 +18,7 @@ de:
       calendar: Kalender
       paycheck: Einkommensplan
       all: Alle Rechnungen
+      subscriptions: Abos
     all:
       current_bills: Aktuelle Rechnungen
       dismissed_hidden_description: Verworfene Rechnungen sind ausgeblendet.
@@ -325,5 +326,19 @@ de:
       today: "Heute"
       month_totals: "%{expected} erwartet · %{paid} bezahlt"
       empty_month: "In diesem Monat sind keine Rechnungen fällig."
+    subscriptions_advisory_strip:
+      price_up: "Preis gestiegen · %{count}"
+      unconfirmed: "Zu prüfen · %{count}"
+      stale: "Kein Zahlung in 90 Tagen · %{count}"
+    subscriptions:
+      search_placeholder: Suche Abos
+      current: Aktuelle Abos
+      status_price_up: Preis gestiegen
+      status_stale: Kein Zahlung in 90 Tagen
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Bisher keine Abos
+      empty_description: Sure erkennt wiederkehrende Zahlungen aus Ihrer Rechnungshistorie; erkannte Zahlungen landen hier, sobald Sie bestätigen. Eigene ergänzungen sind ebenfalls möglich.
+
     show:
       edit: "Rechnung bearbeiten"

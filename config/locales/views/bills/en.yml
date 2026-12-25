@@ -161,6 +161,7 @@ en:
       # promising the earnings reporting that Reports already owns.
       paycheck: Income plan
       all: All bills
+      subscriptions: Subscriptions
     pay_period:
       paycheck_on: "Paycheck %{date}"
       before_next_paycheck: Before your next paycheck
@@ -277,6 +278,19 @@ en:
         income: Income
         transfer: Transfer
         other: Other
+    subscriptions_advisory_strip:
+      price_up: "Price went up · %{count}"
+      unconfirmed: "Needs review · %{count}"
+      stale: "No payment in 90 days · %{count}"
+    subscriptions:
+      search_placeholder: Search subscriptions
+      current: Current subscriptions
+      status_price_up: Price went up
+      status_stale: No payment in 90 days
+      price_up: "+%{percent}%"
+      price_down: "−%{percent}%"
+      empty_title: No subscriptions yet
+      empty_description: Detected recurring payments confirm into this list at their current price, and you can add one by hand to keep an eye on the next charge.
     show:
       edit: Edit bill
     index:

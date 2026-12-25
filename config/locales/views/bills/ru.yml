@@ -158,6 +158,7 @@ ru:
       calendar: Календарь
       paycheck: План доходов
       all: Все платежи
+      subscriptions: Подписки
     pay_period:
       paycheck_on: Зарплата %{date}
       before_next_paycheck: До следующей зарплаты
@@ -278,6 +279,20 @@ ru:
         income: Доход
         transfer: Перевод
         other: Другое
+    subscriptions_advisory_strip:
+      price_up: "Цена выросла · %{count}"
+      unconfirmed: "Требует проверки · %{count}"
+      stale: "Без платежей за 90 дней · %{count}"
+    subscriptions:
+      search_placeholder: Поиск подписок
+      current: Текущие подписки
+      status_price_up: Цена выросла
+      status_stale: Без платежей за 90 дней
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Пока нет подписок
+      empty_description: Определившиеся регулярные платежи попадают сюда, как только подтверждены. Можно добавить подписку вручную, чтобы знать, когда ожидается вычет.
+
     show:
       edit: Редактировать платёж
     index:

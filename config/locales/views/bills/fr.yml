@@ -316,3 +316,18 @@ fr:
       calendar: Calendrier
       overview: Vue d'ensemble
       paycheck: Plan de revenus
+      subscriptions: Abonnements
+
+    subscriptions_advisory_strip:
+      price_up: "Prix augmenté · %{count}"
+      unconfirmed: "À revoir · %{count}"
+      stale: "Aucun paiement depuis 90 jours · %{count}"
+    subscriptions:
+      search_placeholder: Rechercher des abonnements
+      current: Abonnements actuels
+      status_price_up: Prix augmenté
+      status_stale: Aucun paiement depuis 90 jours
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Aucun abonnement pour le moment
+      empty_description: Les paiements récurrents détectés se confirment ici à leur prix actuel ; ajoutez-en un à la main pour suivre le prochain débit.

@@ -140,6 +140,7 @@ ca:
       calendar: Calendari
       paycheck: Pla d'ingressos
       all: Totes les factures
+      subscriptions: Subscripcions
     pay_period:
       paycheck_on: Cobrament el %{date}
       before_next_paycheck: Abans del teu proper cobrament
@@ -248,6 +249,20 @@ ca:
         income: Ingrés
         transfer: Transferència
         other: Altres
+    subscriptions_advisory_strip:
+      price_up: "Pujat el preu · %{count}"
+      unconfirmed: "Pendent de revisió · %{count}"
+      stale: "Sense pagaments en 90 dies · %{count}"
+    subscriptions:
+      search_placeholder: Cercar subscripcions
+      current: Subscripcions actuals
+      status_price_up: Pujat el preu
+      status_stale: Sense pagaments en 90 dies
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Encara no hi ha subscripcions
+      empty_description: Els pagaments recurrents detectats es confirmen aquí al seu preu actual; afegeix tu una a mà per veure el pròxim càrrec.
+
     show:
       edit: Edita la factura
     index:

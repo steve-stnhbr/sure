@@ -31,7 +31,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
   test "every bills view has a page heading" do
     create_bill(name: "Rent", amount: 1200)
 
-    %w[overview calendar paycheck all].each do |view|
+    %w[overview calendar paycheck all subscriptions].each do |view|
       get view == "overview" ? bills_url : bills_url(view: view)
 
       assert_response :success
@@ -53,7 +53,8 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     declare_bill(name: "Curbside Cuts", amount: 150, due: Date.current + 2)
 
     [ bills_url, bills_url(view: "calendar"), bills_url(view: "paycheck"),
-      bills_url(view: "all", q: { bill_type: "subscription" }) ].each do |url|
+      bills_url(view: "all", q: { bill_type: "subscription" }),
+      bills_url(view: "subscriptions") ].each do |url|
       get url
 
       assert_response :success
@@ -1773,11 +1774,169 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_match bill_path(income), response.body, "income opens the same drawer as bills for pause and delete"
   end
 
-  # Subscriptions was a filter promoted to navigation. Everything it answered
-  # still has to be answerable, and its old links still have to work.
-  test "the old subscriptions link lands on All bills, filtered" do
+  # Subscriptions is a segment in the switcher again, with its own URL: what
+  # used to be its own tab, then a redirect with the filter pre-set, returns
+  # as a destination the switcher and old links can name. It stays behind the
+  # same preview and family gates every other bills view has.
+  test "the subscriptions view is a segment, not a redirect" do
     get bills_url(view: "subscriptions")
-    assert_redirected_to bills_path(view: "all", q: { bill_type: "subscription" })
+
+    assert_response :success
+    assert_select "div.segmented-control a[aria-current=true]",
+      text: I18n.t("bills.views.subscriptions")
+  end
+
+  # The segment shows subscription series with the facts the overview rows
+  # have: current amount and the next occurrence's date. A regular bill in
+  # the family must stay off the list.
+  test "the subscriptions segment lists only subscriptions" do
+    soon = 12.days.from_now.to_date
+    create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription",
+                expected_day_of_month: soon.day, anchor_date: soon,
+                last_occurrence_date: soon, next_expected_date: soon, manual: true)
+    create_bill(name: "City Water", amount: 45)
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_match "STREAMFLIX", response.body
+    assert_no_match "City Water", response.body
+    assert_match "$24.99", response.body
+    assert_match I18n.l(soon, format: :short), response.body
+    # The rollup the segment carries: one month and one year of the same money.
+    assert_select "[data-testid=subscription-rollup]" do
+      assert_select "p", text: I18n.t("bills.all.subscription_monthly")
+      assert_select "p", text: I18n.t("bills.all.subscription_annual")
+      assert_select "p", text: I18n.t("bills.all.subscription_active")
+    end
+  end
+
+  # The badge tells the price direction: charges going up warn, prices going
+  # down are good news. A series with no recent change says nothing.
+  test "only a subscription with a recent price change carries a badge, coloured by direction" do
+    raised = create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription")
+    raised.recurring_price_changes.create!(effective_on: 40.days.ago.to_date,
+      previous_amount: 19.99, new_amount: 24.99, currency: "USD", source: "detected")
+    lowered = create_bill(name: "PRIMETIME", amount: 8.99, bill_type: "subscription", dedup_scope: "pt")
+    lowered.recurring_price_changes.create!(effective_on: 40.days.ago.to_date,
+      previous_amount: 11.99, new_amount: 8.99, currency: "USD", source: "detected")
+    create_bill(name: "SLOW GYM", amount: 9.99, bill_type: "subscription", dedup_scope: "sg")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    # The badge appears in each list shape (the small-screen list and the
+    # table), and the tone follows the DS pill palettes: warning for a rise,
+    # success for a drop. SLOW GYM's stainless row carries no badge at all.
+    assert_select "[style*='--color-yellow-50']",
+      text: I18n.t("bills.subscriptions.price_up", percent: 25), count: 2
+    assert_select "[style*='--color-green-50']",
+      text: I18n.t("bills.subscriptions.price_down", percent: 25), count: 2
+    assert_select ".rounded-full", text: "SLOW GYM", count: 0
+  end
+
+  # The advisory strip counts standing facts, each chip linking the segment
+  # pre-filtered. A family without any of them sees no strip at all.
+  test "the advisory strip stays away when there is nothing to advise" do
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    %w[price_up unconfirmed stale].each do |chip|
+      assert_no_match I18n.t("bills.subscriptions_advisory_strip.#{chip}", count: 1), response.body
+    end
+  end
+
+  test "the advisory strip counts subscriptions that raised their price" do
+    raised = create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription")
+    raised.recurring_price_changes.create!(effective_on: 40.days.ago.to_date,
+      previous_amount: 19.99, new_amount: 24.99, currency: "USD", source: "detected")
+    before_window = create_bill(name: "OLDBOX", amount: 30, bill_type: "subscription", dedup_scope: "ob")
+    before_window.recurring_price_changes.create!(effective_on: 2.years.ago.to_date,
+      previous_amount: 28, new_amount: 30, currency: "USD", source: "detected")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "a[href=?]", bills_path(view: "subscriptions", q: { status: "price_up" }),
+      text: I18n.t("bills.subscriptions_advisory_strip.price_up", count: 1)
+
+    get bills_url(view: "subscriptions", q: { status: "price_up" })
+    assert_response :success
+    assert_match "STREAMFLIX", response.body
+    assert_no_match "OLDBOX", response.body
+  end
+
+  # A price cut exists as history; the hike count names what still could
+  # cost more, so a drop only counts if something rose afterwards.
+  test "the price-hike chip ignores dropped prices, and so does the filter" do
+    lowered = create_bill(name: "PRIMETIME", amount: 8.99, bill_type: "subscription")
+    lowered.recurring_price_changes.create!(effective_on: 40.days.ago.to_date,
+      previous_amount: 11.99, new_amount: 8.99, currency: "USD", source: "detected")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_no_match I18n.t("bills.subscriptions_advisory_strip.price_up", count: 1), response.body
+
+    get bills_url(view: "subscriptions", q: { status: "price_up" })
+    assert_no_match "PRIMETIME", response.body
+  end
+
+  test "the advisory strip counts detections waiting on a review and links the queue" do
+    create_suggested(name: "Maybe Gym", account: accounts(:depository))
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "a[href=?]", bills_path,
+      text: I18n.t("bills.subscriptions_advisory_strip.unconfirmed", count: 1)
+  end
+
+  # A subscription nobody paid inside the window is a cancel suggestion: the
+  # strip names them, and the filtered segment starts at exactly those.
+  test "the advisory strip counts subscriptions no one has paid within 90 days" do
+    create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription")
+    paid = create_bill(name: "PRIMETIME", amount: 14.99, bill_type: "subscription", dedup_scope: "pt")
+    settle_past_cycle(paid, months_ago: 1, amount: 14.99)
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "a[href=?]", bills_path(view: "subscriptions", q: { status: "stale" }),
+      text: I18n.t("bills.subscriptions_advisory_strip.stale", count: 1)
+
+    get bills_url(view: "subscriptions", q: { status: "stale" })
+    assert_response :success
+    assert_match "STREAMFLIX", response.body
+    assert_no_match "PRIMETIME", response.body
+  end
+
+  # Pay stays on the bills row verb and Pause stays on the series menu: the
+  # endpoints are the existing ones, and both keep working from this page.
+  test "the subscriptions segment keeps the pay and cancel actions in reach" do
+    sub = create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    occurrence = sub.current_occurrence
+    assert occurrence.scheduled?, "premise: the segment needs the next occurrence"
+    assert_select "a[href=?]", recurring_occurrence_path(occurrence),
+      text: I18n.t("bills.find_payment")
+
+    post toggle_status_recurring_transaction_path(sub), headers: { "Referer" => bills_url(view: "subscriptions") }
+    assert_redirected_to bills_url(view: "subscriptions")
+    assert_equal "inactive", sub.reload.status
+  end
+
+  # The segment sits behind the same gates the rest of the bills views do,
+  # so a family that switched recurring off never sees it either.
+  test "the subscriptions view redirects when the family has turned recurring transactions off" do
+    @family.update!(recurring_transactions_disabled: true)
+
+    get bills_url(view: "subscriptions")
+
+    assert_redirected_to root_path
   end
 
   test "filtering All bills by subscription rolls up cost and lists price changes" do

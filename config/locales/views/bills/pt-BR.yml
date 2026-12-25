@@ -147,6 +147,7 @@ pt-BR:
       calendar: Calendário
       paycheck: Plano de renda
       all: Todas as contas a pagar
+      subscriptions: Assinaturas
     pay_period:
       paycheck_on: Salário em %{date}
       before_next_paycheck: Antes do seu próximo salário
@@ -255,6 +256,20 @@ pt-BR:
         income: Renda
         transfer: Transferência
         other: Outro
+    subscriptions_advisory_strip:
+      price_up: "Preço subiu · %{count}"
+      unconfirmed: "Precisa de revisão · %{count}"
+      stale: "Sem pagamentos há 90 dias · %{count}"
+    subscriptions:
+      search_placeholder: Pesquisar assinaturas
+      current: Assinaturas atuais
+      status_price_up: Preço subiu
+      status_stale: Sem pagamentos há 90 dias
+      price_up: "+%{percent} %"
+      price_down: "−%{percent} %"
+      empty_title: Ainda não tem assinaturas
+      empty_description: Pagamentos recorrentes detectados aparecem aqui, com o preço atual, e você também pode adicionar uma manualmente.
+
     show:
       edit: Editar conta a pagar
     index:

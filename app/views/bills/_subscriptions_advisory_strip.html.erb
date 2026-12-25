@@ -1,0 +1,40 @@
+<%# locals: (advisory:) %>
+
+<%# The advisory strip: one row of small chips, each naming a standing
+    question this page answers and the count behind it, each linking the
+    segment at the answer. No AI here -- each chip counts facts the bills
+    machinery already records, so the strip only occupies the page when
+    there is something to act on. %>
+<%
+  chips = []
+  if (price_hikes = advisory.price_hike_series_ids.size).positive?
+    chips << { text: t(".price_up", count: price_hikes), icon: "trending-up",
+               href: bills_path(view: "subscriptions", q: { status: "price_up" }) }
+  end
+
+  # Detection proposes, the user disposes: the same review queue the bills
+  # overview presents, so the count matches what is waiting there.
+  if (unconfirmed = advisory.unconfirmed_count).positive?
+    chips << { text: t(".unconfirmed", count: unconfirmed), icon: "search", href: bills_path }
+  end
+
+  if (stale = advisory.stale_series_ids.size).positive?
+    chips << { text: t(".stale", count: stale), icon: "clock",
+               href: bills_path(view: "subscriptions", q: { status: "stale" }) }
+  end
+%>
+
+<% if chips.any? %>
+  <div class="flex flex-wrap items-center gap-2">
+    <% chips.each do |chip| %>
+      <%= render DS::Link.new(
+            text: chip[:text],
+            icon: chip[:icon],
+            variant: "outline",
+            size: "sm",
+            href: chip[:href],
+            class: "rounded-full"
+          ) %>
+    <% end %>
+  </div>
+<% end %>

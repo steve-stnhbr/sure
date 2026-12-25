@@ -498,4 +498,12 @@ module BillsHelper
     series = occurrence.recurring_transaction
     !series.amount_fixed? || series.has_amount_variance?
   end
+
+  # A subscription row's price badge: the series' most recent price change
+  # inside the advisory's window, so what the row says is what the "price
+  # went up" filter and the strip's chip count stand on.
+  def bills_subscription_price_change(series)
+    from = RecurringTransaction::SubscriptionAdvisory::PRICE_CHANGE_WINDOW.ago.to_date
+    series.recurring_price_changes.select { |change| change.effective_on >= from }.max_by(&:effective_on)
+  end
 end
