@@ -1,0 +1,40 @@
+<%# Money at a glance: one compact strip at the top of the desktop left
+    sidebar (that sidebar is lg+ only, so the strip is desktop-only by the
+    app's own breakpoint gating). Amounts render from the shared bucket cache.
+    The full breakdown is NOT rendered here: the popover's content lazily
+    fetches GET /money_buckets on first open (DS::Popover frame_src +
+    turbo-frame, the same pattern as the tag dropdown). %>
+<% bucket = cached_money_bucket %>
+
+<div class="mb-3">
+  <%= render DS::Popover.new(
+        variant: "button",
+        aria_label: t("money_buckets.title"),
+        frame_id: "money_bucket_popover",
+        frame_src: money_bucket_path,
+        placement: "bottom-start",
+        mobile_fullwidth: false,
+        testid: "money-bucket-strip"
+      ) do |popover| %>
+    <% popover.with_button(class: "w-full space-y-0.5 p-3 rounded-xl bg-container hover:bg-container-inset-hover transition-colors text-left focus-ring") do %>
+      <div class="mb-1 flex items-center justify-between">
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-secondary">
+          <%= icon("piggy-bank", size: "xs") %>
+          <%= t("money_buckets.title") %>
+        </span>
+
+        <%= icon("chevron-down", size: "xs") %>
+      </div>
+
+      <% bucket.to_a.each do |key, amount| %>
+        <div class="flex items-center justify-between gap-2 text-sm" data-testid="money-bucket-strip-<%= key %>">
+          <span class="text-secondary"><%= t("money_buckets.#{key}") %></span>
+
+          <span class="font-medium text-primary privacy-sensitive">
+            <%= format_money(amount, precision: 0) %>
+          </span>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

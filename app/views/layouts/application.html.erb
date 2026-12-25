@@ -124,6 +124,13 @@ end %>
         <% if content_for?(:sidebar) %>
           <%= yield :sidebar %>
         <% else %>
+          <%# Money at a glance: one compact strip above the account tabs.
+              Desktop-only by construction: the left sidebar itself only
+              renders on lg+ viewports. Its breakdown popover is lazy. %>
+          <div class="shrink-0">
+            <%= render "money_buckets/strip" %>
+          </div>
+
           <div class="grow">
             <%= render "accounts/account_sidebar_tabs", family: Current.family, active_tab: @account_group_tab %>
           </div>
