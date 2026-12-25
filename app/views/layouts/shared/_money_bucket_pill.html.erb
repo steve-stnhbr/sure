@@ -1,0 +1,17 @@
+<%# The phone-side money glance trigger. Fixed above the mobile bottom nav
+    (5rem nav + the safe-area inset is the app's own mobile floor -- the
+    transactions/entries selection bars sit on the same rule), right-docked so
+    it clears the centered selection bar's width, and z-10 so the selection
+    bars (z-50) always paint above it in bulk-choose mode. The desktop layout
+    keeps the money glance inline, so `lg:hidden` is the app's existing
+    mobile-only gating (`hidden lg:block` for desktop-only, and back).
+    The pill is a link into the empty `sheet` frame rendered beside `modal`
+    and `drawer` in layouts/shared/_htmldoc: nothing is fetched until tapped,
+    then GET /money_buckets fills the frame and the dialog film opens it. %>
+<%= link_to money_buckets_path,
+      class: "lg:hidden fixed right-4 bottom-[calc(5.5rem_+_env(safe-area-inset-bottom))] z-10 inline-flex items-center gap-2 rounded-full border border-secondary bg-container shadow-border-xs py-2 pl-3 pr-4 text-sm text-primary",
+      aria: { label: t("money_buckets.title") },
+      data: { turbo_frame: "sheet" } do %>
+  <%= icon("piggy-bank", size: "sm") %>
+  <span class="font-medium"><%= t("money_buckets.title") %></span>
+<% end %>

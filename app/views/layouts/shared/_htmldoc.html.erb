@@ -24,6 +24,10 @@
     <% end %>
 
     <%= turbo_frame_tag "modal" %>
+    <%# The money-at-a-glance bucket sheet: empty until the mobile floating
+        pill taps its GET /money_buckets link, like the drawer and modal
+        beside it. %>
+    <%= turbo_frame_tag "sheet" %>
     <%# A controller can open the drawer on arrival by setting @drawer_src
         (bills#show visited directly renders a bills view around the bill),
         whichever template renders the page. %>
