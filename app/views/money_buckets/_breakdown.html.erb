@@ -1,0 +1,20 @@
+<%# locals: (bucket:) %>
+
+<%# The four buckets in `to_a` order, the shared content of the desktop
+    popover and the future mobile sheet, so both surfaces never drift apart.
+    Money formats follow the dashboard's own conventions (format_money with
+    precision 0, amounts marked privacy-sensitive for privacy mode). %>
+<div data-testid="money-bucket-breakdown">
+  <% bucket.to_a.each do |key, amount| %>
+    <div class="flex items-center justify-between gap-6 px-4 py-2" data-testid="money-bucket-<%= key %>">
+      <span class="inline-flex items-center gap-2 text-sm text-secondary">
+        <%= icon(MoneyBucketsHelper::BUCKET_ICONS.fetch(key), size: "sm") %>
+        <%= t("money_buckets.#{key}") %>
+      </span>
+
+      <span class="text-sm font-medium text-primary privacy-sensitive">
+        <%= format_money(amount, precision: 0) %>
+      </span>
+    </div>
+  <% end %>
+</div>

@@ -1,0 +1,8 @@
+---
+uk:
+  money_buckets:
+    title: Грошевий огляд
+    available: Доступно
+    scheduled: Запланені
+    being_saved: Відкладовано
+    free_to_use: Вільно використовувати

@@ -1,0 +1,6 @@
+<%# Lazy body of the sidebar strip's popover. Turbo fills the matching
+    `<turbo-frame id='money_bucket_popover'>`; rendering the same frame for a
+    direct visit keeps one endpoint for the future mobile surface too. %>
+<%= turbo_frame_tag "money_bucket_popover" do %>
+  <%= render "money_buckets/breakdown", bucket: @bucket %>
+<% end %>

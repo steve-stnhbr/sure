@@ -1,0 +1,8 @@
+---
+tr:
+  money_buckets:
+    title: Para bir bakışta
+    available: Kullanılabilir
+    scheduled: Planlanan
+    being_saved: Sparılanmaktadır
+    free_to_use: Az harcanabilir

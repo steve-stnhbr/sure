@@ -1,0 +1,8 @@
+---
+fr:
+  money_buckets:
+    title: "Votre argent d'un coup d'œil"
+    available: Disponible
+    scheduled: Prévu
+    being_saved: En épargne
+    free_to_use: Libre de dépenser

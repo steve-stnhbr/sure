@@ -369,6 +369,10 @@ Rails.application.routes.draw do
   patch "dashboard/preferences", to: "pages#update_preferences"
   patch "dashboard/sections/:section_key/hidden", to: "pages#update_section_hidden", as: :dashboard_section_hidden
 
+  # Money at a glance: the lazily loaded sidebar-strip popover (and the future
+  # mobile sheet) both fetch this one family-scoped breakdown.
+  get "money_buckets", to: "money_buckets#show", as: :money_bucket
+
   resource :current_session, only: %i[update]
 
   resource :registration, only: %i[new create]

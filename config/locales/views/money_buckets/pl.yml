@@ -1,0 +1,8 @@
+---
+pl:
+  money_buckets:
+    title: Pieniądze na skrócie
+    available: Dostępne
+    scheduled: Planowane
+    being_saved: Odłożone
+    free_to_use: Do swobodnej wydania

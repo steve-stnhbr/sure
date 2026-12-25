@@ -1,0 +1,8 @@
+---
+zh-CN:
+  money_buckets:
+    title: 资金概览
+    available: 可用
+    scheduled: 已排期
+    being_saved: 储蓄中
+    free_to_use: 可自由使用

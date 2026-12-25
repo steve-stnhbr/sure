@@ -1,0 +1,8 @@
+---
+ru:
+  money_buckets:
+    title: Обзор денег
+    available: Доступно
+    scheduled: Планированные
+    being_saved: Для сбережений
+    free_to_use: Свободно тратить

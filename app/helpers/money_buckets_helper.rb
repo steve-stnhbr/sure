@@ -1,0 +1,24 @@
+# frozen_string_literal: true
+
+module MoneyBucketsHelper
+  BUCKET_ICONS = {
+    available: "wallet",
+    scheduled: "calendar-clock",
+    being_saved: "piggy-bank",
+    free_to_use: "hand-coins"
+  }.freeze
+
+  # The four money-at-a-glance buckets for the signed in family, computed at
+  # most once per five minutes per user -- exactly the caching Money::Bucket's
+  # header prescribes. The key is user-scoped because the available bucket
+  # follows the current user's chosen net-cash accounts, and it invalidates
+  # whenever the family's account data updates. The sidebar strip and the
+  # popover (`GET /money_buckets`) read this one (cached) bucket, so the two
+  # surfaces can never disagree.
+  def cached_money_bucket
+    Rails.cache.fetch(
+      Current.family.build_cache_key("money_bucket/#{Current.user&.id}", invalidate_on_data_updates: true),
+      expires_in: 5.minutes
+    ) { Money::Bucket.for(Current.family) }
+  end
+end

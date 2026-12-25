@@ -1,0 +1,8 @@
+---
+pt-BR:
+  money_buckets:
+    title: Seu dinheiro em resumo
+    available: Disponível
+    scheduled: Agendado
+    being_saved: Sendo economizado
+    free_to_use: Livre para gastar
