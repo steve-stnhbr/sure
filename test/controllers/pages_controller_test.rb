@@ -74,14 +74,16 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
 
     # Every tier stays in the DOM, gated on the card's width: the headline
     # figure renders at every size; the trend summary joins it from @md
-    # (28rem) and the chart from @lg (32rem), the container steps the
-    # dashboard's investment summary card already uses.
+    # (28rem). The chart itself stays visible at every card width: the mobile
+    # and touch suites drive the dashboard's chart handling, so hiding it at
+    # a mid-size masonry column would break them and the widget's own point.
     trend_classes = css_select("#net-worth-chart .space-y-2 > div").first["class"].split
     assert_equal %w[hidden @md:block].sort, trend_classes.sort
 
     chart_classes = css_select("#netWorthChart").first["class"].split
-    assert_includes chart_classes, "hidden"
-    assert_includes chart_classes, "@lg:block"
+    refute_includes chart_classes, "hidden"
+    assert_includes chart_classes, "w-full"
+    assert_includes chart_classes, "min-h-52"
   end
 
   test "net worth widget headline figure and label stay unchanged on the dashboard" do
