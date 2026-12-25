@@ -60,7 +60,7 @@
     page it showed only the selected pill and loose words. surface-inset is the
     track DS::Tabs gives Transactions' view switch, and the budgets owner
     switcher already overrides it the same way. %>
-<%= render DS::SegmentedControl.new(aria_label: t("bills.views.aria_label"), class: "bg-surface-inset") do |control| %>
+<%= render DS::SegmentedControl.new(aria_label: t("bills.views.aria_label"), class: "bg-surface-inset max-w-full overflow-x-auto") do |control| %>
   <% control.with_segment(t("bills.views.overview"), active: active == "overview", href: bills_path) %>
   <% control.with_segment(t("bills.views.calendar"), active: active == "calendar", href: bills_path(view: "calendar")) %>
   <% control.with_segment(t("bills.views.paycheck"), active: active == "paycheck", href: bills_path(view: "paycheck")) %>
