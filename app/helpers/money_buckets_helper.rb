@@ -26,4 +26,18 @@ module MoneyBucketsHelper
       expires_in: 5.minutes
     ) { Money::Bucket.for(Current.family) }
   end
+
+  # The application-layout strip uses this read-only variant instead: it
+  # renders the family's bucket when a five-minute entry already exists
+  # (written by the popover's or the mobile sheet's GET /money_buckets), but it
+  # never runs the bucket computation itself. A family's first visit renders
+  # dashes until the popover or the sheet is opened once, so the layout adds
+  # no bucket queries to any page the guards measure.
+  def read_money_bucket
+    return @bucket if defined?(@bucket) && !@bucket.nil?
+
+    Rails.cache.read(
+      Current.family.build_cache_key("money_bucket/#{Current.user&.id}", invalidate_on_data_updates: true)
+    )
+  end
 end

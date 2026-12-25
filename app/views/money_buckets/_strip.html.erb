@@ -1,10 +1,13 @@
 <%# Money at a glance: one compact strip at the top of the desktop left
     sidebar (that sidebar is lg+ only, so the strip is desktop-only by the
-    app's own breakpoint gating). Amounts render from the shared bucket cache.
+    app's own breakpoint gating). Amounts render from the shared bucket cache;
+    the strip only READS it -- it never triggers the computation, so the
+    layout adds no bucket queries to any page. A fresh family sees dashes at
+    first visit, until the popover or the mobile sheet is opened once.
     The full breakdown is NOT rendered here: the popover's content lazily
     fetches GET /money_buckets on first open (DS::Popover frame_src +
     turbo-frame, the same pattern as the tag dropdown). %>
-<% bucket = cached_money_bucket %>
+<% bucket = read_money_bucket %>
 
 <div class="mb-3">
   <%= render DS::Popover.new(
@@ -26,12 +29,25 @@
         <%= icon("chevron-down", size: "xs") %>
       </div>
 
-      <% bucket.to_a.each do |key, amount| %>
+      <% bucket.to_a.to_h.each do |key, amount| %>
         <div class="flex items-center justify-between gap-2 text-sm" data-testid="money-bucket-strip-<%= key %>">
           <span class="text-secondary"><%= t("money_buckets.#{key}") %></span>
 
           <span class="font-medium text-primary privacy-sensitive">
             <%= format_money(amount, precision: 0) %>
+          </span>
+        </div>
+      <% end %>
+
+      <%# Fresh caches read empty, but the strip's rows are part of the layout
+          contract (labels + test ids): render the same four rows with dashes
+          until the bucket has been computed somewhere. %>
+      <% (Money::Bucket::KEYS - bucket.to_a.to_h.keys).each do |key| %>
+        <div class="flex items-center justify-between gap-2 text-sm" data-testid="money-bucket-strip-<%= key %>">
+          <span class="text-secondary"><%= t("money_buckets.#{key}") %></span>
+
+          <span class="font-medium text-primary">
+            –
           </span>
         </div>
       <% end %>
