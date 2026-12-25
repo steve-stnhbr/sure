@@ -16,6 +16,11 @@ module MoneyBucketsHelper
   # popover (`GET /money_buckets`) read this one (cached) bucket, so the two
   # surfaces can never disagree.
   def cached_money_bucket
+    # When a controller action already assigned the bucket for this request
+    # (MoneyBucketsController#show does), every later layout-rendered strip
+    # read reuses it, so one request computes and fetches at most once.
+    return @bucket if defined?(@bucket) && !@bucket.nil?
+
     Rails.cache.fetch(
       Current.family.build_cache_key("money_bucket/#{Current.user&.id}", invalidate_on_data_updates: true),
       expires_in: 5.minutes
