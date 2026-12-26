@@ -209,6 +209,26 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "form[action='#{dashboard_section_hidden_path("balance_sheet")}']", count: 0
   end
 
+  test "every rendered dashboard card carries a stable testid" do
+    get root_path
+
+    assert_response :ok
+    rendered = PagesController::DASHBOARD_SECTION_LAYOUTS.keys - %w[insights_feed]
+    rendered.each do |key|
+      assert_select "[data-testid='#{key.dasherize}-section']", 1
+    end
+  end
+
+  test "a card hidden through the settings page is not rendered on the dashboard" do
+    @user.update_dashboard_section_hidden("recent_transactions", true)
+
+    get root_path
+
+    assert_response :ok
+    assert_select "[data-testid='recent-transactions-section']", count: 0
+    assert_select "[data-testid='net-worth-chart-section']", 1
+  end
+
   test "customize mode offers hiding shown sections and re-adding hidden ones" do
     @user.update_dashboard_section_hidden("net_worth_chart", true)
 
