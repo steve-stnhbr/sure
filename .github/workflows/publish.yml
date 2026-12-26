@@ -292,8 +292,15 @@ jobs:
           # A non-force push either creates the alias or leaves the existing tag intact.
           if ! git push origin "HEAD:refs/tags/v${COMPATIBILITY_VERSION}"; then
             git fetch --no-tags origin "refs/tags/v${COMPATIBILITY_VERSION}"
-            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$(git rev-parse HEAD)" ]]; then
-              echo "Compatibility tag points to another commit; refusing to move it." >&2
+            # The alias tracks the channel's newest release, so it advances to
+            # any newer commit along the repository's history -- but only a
+            # forward move along that history. A tag pointing sideways (moved
+            # by hand, or on a fork's diverged line) is never overwritten.
+            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$(git rev-parse HEAD)" ]] || \
+               git merge-base --is-ancestor "$(git rev-parse 'FETCH_HEAD^{commit}')" HEAD; then
+              git push --force origin "HEAD:refs/tags/v${COMPATIBILITY_VERSION}"
+            else
+              echo "Compatibility tag points to an unrelated commit; refusing to move it." >&2
               exit 1
             fi
           fi
