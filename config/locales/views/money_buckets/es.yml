@@ -3,6 +3,7 @@ es:
   money_buckets:
     title: "Tu dinero de un vistazo"
     available: Disponible
+    until_income: A pagar antes del próximo ingreso
     scheduled: Programado
     being_saved: En ahorro
     free_to_use: Libre para gastar

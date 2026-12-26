@@ -3,6 +3,7 @@ pt-BR:
   money_buckets:
     title: Seu dinheiro em resumo
     available: Disponível
+    until_income: A pagar antes da próxima renda
     scheduled: Agendado
     being_saved: Sendo economizado
     free_to_use: Livre para gastar

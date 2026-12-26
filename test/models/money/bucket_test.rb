@@ -16,13 +16,19 @@ class Money::BucketTest < ActiveSupport::TestCase
     bucket = Money::Bucket.new(@family)
 
     assert_equal @zero, bucket.available
+    assert_equal @zero, bucket.until_income
     assert_equal @zero, bucket.scheduled
     assert_equal @zero, bucket.being_saved
     assert_equal @zero, bucket.free_to_use
     assert_equal bucket.available, bucket.total
 
-    assert_equal %i[available scheduled being_saved free_to_use], bucket.to_a.map(&:first)
-    assert_equal [ @zero ] * 4, bucket.to_a.map(&:last)
+    # until_income is the one bucket with a date companion: an empty family has
+    # no income coming either, so its horizon is absent rather than a zero
+    # date.
+    assert_nil bucket.next_income_on
+
+    assert_equal %i[available until_income scheduled being_saved free_to_use], bucket.to_a.map(&:first)
+    assert_equal [ @zero ] * 5, bucket.to_a.map(&:last)
   end
 
   test "unpaid bills and subscriptions due this month are locked out of free to use" do
@@ -53,6 +59,48 @@ class Money::BucketTest < ActiveSupport::TestCase
     assert_equal Money.new(515.99, "USD"), bucket.scheduled
     assert_equal @zero, bucket.being_saved
     assert_equal Money.new(5000 - 515.99, "USD"), bucket.free_to_use
+  end
+
+  test "bills due strictly before the next income are owed until then" do
+    checking = create_account(name: "Checking", balance: 10_000)
+
+    rent = create_series(name: "Rent", account: checking, amount: 1500)
+    open_occurrence(rent, due_on: in_month_date)
+
+    # A bill due the income's own day rides on that income, so the family has
+    # nothing to come up with before the paycheck lands.
+    income_day = Date.current.next_month.beginning_of_month + 1.day
+    power = create_series(name: "Power", account: checking, amount: 100)
+    open_occurrence(power, due_on: income_day)
+
+    salary = create_series(name: "Salary", account: checking, amount: 3000, bill_type: :income)
+    open_occurrence(salary, due_on: income_day)
+
+    bucket = Money::Bucket.new(@family)
+
+    assert_equal income_day, bucket.next_income_on
+    assert_equal Money.new(1500, "USD"), bucket.until_income
+    # The month window and the income window overlap here: power is due next
+    # month, so it is owed by neither horizon yet.
+    assert_equal Money.new(1500, "USD"), bucket.scheduled
+  end
+
+  test "until income spans past month end when the next paycheck lands next month" do
+    checking = create_account(name: "Checking", balance: 10_000)
+    rent = create_series(name: "Rent", account: checking, amount: 800)
+    # One due this month, one due early next month: the month window
+    # (scheduled) only sees this month's, the income horizon sees both.
+    open_occurrence(rent, due_on: in_month_date)
+    open_occurrence(rent, due_on: Date.current.end_of_month + 3.days)
+
+    salary = create_series(name: "Salary", account: checking, amount: 3000, bill_type: :income)
+    paycheck = open_occurrence(salary, due_on: Date.current.end_of_month + 6.days)
+
+    bucket = Money::Bucket.new(@family)
+
+    assert_equal paycheck.due_on, bucket.next_income_on
+    assert_equal Money.new(800, "USD"), bucket.scheduled
+    assert_equal Money.new(1600, "USD"), bucket.until_income
   end
 
   test "money earmarked for an ongoing goal is not free to use" do
@@ -107,6 +155,7 @@ class Money::BucketTest < ActiveSupport::TestCase
   # A detected series is a proposal, not an obligation: until someone accepts
   # it nothing shifts, not even a stray occurrence row, and acceptance itself
   # is what materializes the schedule whose price lands in the bucket.
+  # until_income follows the same accept-first contract through its horizon.
   test "a detected suggestion locks nothing into scheduled until it is accepted" do
     checking = create_account(name: "Checking", balance: 5000)
     bill_day = Date.current.end_of_month.day

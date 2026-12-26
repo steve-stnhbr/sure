@@ -22,6 +22,25 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test "the until income row carries the next paycheck's date" do
+    sign_in @user
+    checking = create_account(name: "Checking", balance: 10_000)
+    rent = create_series(name: "Rent", account: checking, amount: 400)
+    open_occurrence(rent, due_on: in_month_date)
+
+    salary = create_series(name: "Salary", account: checking, amount: 3000, bill_type: :income)
+    open_occurrence(salary, due_on: Date.current.end_of_month + 6.days)
+
+    get money_buckets_path
+    assert_response :success
+
+    # The row does not leave the reader guessing which date its "this far"
+    # horizon refers to: the amount and the income date travel together.
+    assert_includes response.body, I18n.t("money_buckets.until_income")
+    assert_includes response.body, I18n.l(Date.current.end_of_month + 6.days, format: :short)
+    assert_includes response.body, money(400)
+  end
+
   test "shows the signed in family's buckets" do
     sign_in @user
     checking = create_account(name: "Checking", balance: 12_345)
@@ -40,20 +59,21 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame[id=money_bucket_popover] .p-4 dl"
 
     labels = css_select("dl dt").map(&:text).map(&:strip)
-    assert_equal [ :available, :scheduled, :being_saved, :free_to_use ].map { |key|
+    assert_equal [ :available, :until_income, :scheduled, :being_saved, :free_to_use ].map { |key|
       I18n.t("money_buckets.#{key}")
     }, labels
 
     values = css_select("dl dd").map { |dd| dd.text.strip }
     assert_equal [
       money(12_345),   # available
+      money(0),        # until income
       money(400),      # scheduled
       money(0),        # being saved
       money(11_945)    # free to use
     ], values
   end
 
-  test "renders the family's four buckets in Money::Bucket order" do
+  test "renders the family's five buckets in Money::Bucket order" do
     sign_in @user
     @family.accounts.create!(
       name: "Checking", currency: "USD", balance: 5000,
@@ -64,13 +84,14 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
 
     labels = css_select("dl dt").map(&:text).map(&:strip)
-    assert_equal [ :available, :scheduled, :being_saved, :free_to_use ].map { |key|
+    assert_equal [ :available, :until_income, :scheduled, :being_saved, :free_to_use ].map { |key|
       I18n.t("money_buckets.#{key}")
     }, labels
 
     values = css_select("dl dd").map { |dd| dd.text.strip }
     assert_equal [
       money(5000),   # available
+      money(0),      # until income
       money(0),      # scheduled
       money(0),      # being saved
       money(5000)    # free to use

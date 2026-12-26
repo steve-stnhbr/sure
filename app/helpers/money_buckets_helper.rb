@@ -99,11 +99,15 @@ module MoneyBucketsHelper
 
   # The strip's in-bar labels carry the wide segments' amounts now, but the
   # slivers and the fine detail still reach for the tooltip: hover users and
-  # assistive tech get the four labeled amounts (available included, which
-  # splits off no segment) from the strip's own title text.
+  # assistive tech get the five labeled amounts (available included, which
+  # splits off no segment) from the strip's own title text. until_income
+  # additionally carries its income date, so its figure reads as a horizon
+  # ("... until the 3rd") rather than a nameless sum.
   def money_bucket_strip_text(bucket)
     Money::Bucket::KEYS.map do |key|
-      "#{t("money_buckets.#{key}")}: #{format_money(bucket.public_send(key), precision: 0)}"
+      line = "#{t("money_buckets.#{key}")}: #{format_money(bucket.public_send(key), precision: 0)}"
+      line += " (#{I18n.l(bucket.next_income_on, format: :short)})" if key == :until_income && bucket.next_income_on
+      line
     end.join(" · ")
   end
 end

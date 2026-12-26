@@ -13,6 +13,15 @@
 #                  math.
 #   free_to_use -- available minus scheduled minus being_saved, clamped at
 #                  zero: a bucket breakdown never overdraws the family.
+#   until_income -- The near-term judgment call the family makes: what is
+#                  owed strictly BEFORE the next planned income lands (an
+#                  active typed-income occurrence still to arrive, snoozes
+#                  ahead), a window that can outspan the month when the
+#                  paycheck comes after month end. Zero, with no horizon
+#                  date, when the family has no upcoming income to aim at.
+#
+# The income occurrence that anchors the until_income window is itself
+# never money owed, and it is counted solely for its date, not its amount.
 #
 # Read-only PORO, scoped to one `Family`: every bucket is computed from
 # that family's own rows only (never a global query). Cross-currency sums
@@ -30,7 +39,12 @@
 # Goals whose currency differs from the family's stay out of the figure, the
 # same way Goal.summary_for treats a mixed-currency goal list.
 class Money::Bucket
-  KEYS = %i[available scheduled being_saved free_to_use].freeze
+  # until_income follows available, the question it answers: given what is
+  # in hand, what has to come out of it before the family's money comes in
+  # again? scheduled then keeps its month-window role after it, so the two
+  # obligation horizons stay adjacent, and free_to_use stays last as the
+  # remainder.
+  KEYS = %i[available until_income scheduled being_saved free_to_use].freeze
 
   attr_reader :family, :as_of
 
@@ -49,6 +63,18 @@ class Money::Bucket
 
   def available
     @available ||= balance_sheet.net_cash(net_cash_accounts)
+  end
+
+  def until_income
+    @until_income ||= build_until_income
+  end
+
+  # The date the until_income bucket is judged against: the family's next
+  # planned income, or nil when nothing is coming (no active income series,
+  # or its occurrences are all in the past). Surfaces render the amount and
+  # this date together, so the figure reads as "this far" rather than alone.
+  def next_income_on
+    @next_income_on ||= build_next_income_on
   end
 
   def scheduled
@@ -91,6 +117,20 @@ class Money::Bucket
     end
 
     def build_scheduled
+      open_bills_due_between(as_of, month_end)
+    end
+
+    def build_until_income
+      horizon = next_income_on
+      return zero if horizon.nil?
+
+      # Strictly before the horizon: a bill due the day the income lands rides
+      # on that income, so it is not money the family must find before then.
+      # An income due today already pays the day's bills, hence the -1 day.
+      open_bills_due_between(as_of, horizon - 1.day)
+    end
+
+    def open_bills_due_between(from_date, to_date)
       occurrences = family.recurring_occurrences
             .open_status
             .joins(:recurring_transaction)
@@ -99,7 +139,7 @@ class Money::Bucket
             # by the same rule as the Bills page covers bills, subscriptions and
             # installments alike, while income and internal transfers stay out.
             .merge(RecurringTransaction.bills)
-            .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} BETWEEN ? AND ?", as_of, month_end)
+            .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} BETWEEN ? AND ?", from_date, to_date)
             .includes(:recurring_transaction)
             .to_a
 
@@ -108,6 +148,19 @@ class Money::Bucket
       occurrences.reduce(zero) do |total, occurrence|
         total + convertible(occurrence.remaining_amount_money)
       end
+    end
+
+    # The family's earliest still-to-land income occurrence: the horizon
+    # until_income is judged against. EFFECTIVE_DUE (a snooze pushes a date
+    # forward, but never backward past its due day) decides what still counts.
+    def build_next_income_on
+      family.recurring_occurrences
+            .open_status
+            .joins(:recurring_transaction)
+            .merge(RecurringTransaction.active.typed_income)
+            .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} >= ?", as_of)
+            .order(Arel.sql(RecurringOccurrence::EFFECTIVE_DUE_ON_SQL))
+            .pick(Arel.sql(RecurringOccurrence::EFFECTIVE_DUE_ON_SQL))
     end
 
     def build_being_saved

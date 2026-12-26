@@ -3,6 +3,7 @@ id:
   money_buckets:
     title: Pengarahal saksian cepat
     available: Tersedia
+    until_income: Terdueiful sebelum pemasukkan berikutnya
     scheduled: Jadwal
     being_saved: Bertabakan
     free_to_use: Layak dipakai

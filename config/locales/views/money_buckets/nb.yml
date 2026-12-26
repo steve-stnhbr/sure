@@ -3,6 +3,7 @@ nb:
   money_buckets:
     title: Penger på et glimt
     available: Tilgjengelig
+    until_income: Til neste inntømm
     scheduled: Utkompendig
     being_saved: Sparing
     free_to_use: Fritt til bruk
