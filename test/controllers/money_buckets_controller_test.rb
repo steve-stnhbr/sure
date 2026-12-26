@@ -88,13 +88,63 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     refute_includes response.body, money(400)
   end
 
-  test "the dashboard sidebar strip renders the four bucket labels" do
+  test "the dashboard strip shows a neutral track before the cache warms" do
     sign_in @user
     get root_path
     assert_response :success
+
+    assert_select "[data-testid='money-bucket-strip']", count: 1
     Money::Bucket::KEYS.each do |key|
-      assert_select "[data-testid='money-bucket-strip-#{key}']", text: /#{I18n.t("money_buckets.#{key}")}/
+      refute_select "[data-testid='money-bucket-strip-#{key}']"
     end
+
+    # The strip's old dash rows are gone for good. It renders a neutral
+    # track while the bucket cache is cold; the strip itself computes nothing
+    # and never queries the buckets.
+    strip = css_select("[data-testid='money-bucket-strip']").first
+    refute_includes strip.text, "–"
+    refute_match /\d/, strip.text
+  end
+
+  test "the warmed strip draws one proportional segmented bar, with no numbers" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+    sign_in @user
+    checking = create_account(name: "Checking", balance: 10_000)
+    rent = create_series(name: "Rent", account: checking, amount: 400)
+    open_occurrence(rent, due_on: in_month_date)
+
+    # The popover's own GET warms the shared cache exactly the way
+    # production does, the write-then-read contract the strip relies on.
+    get money_buckets_path
+    assert_response :success
+
+    get root_path
+    assert_response :success
+
+    assert_select "[data-testid='money-bucket-strip']", count: 1
+    # Scheduled is 400 of the family's 10,000 available; free to use is the
+    # 9,600 remainder. A zero bucket (nothing being saved) draws nothing.
+    assert_select "[data-testid='money-bucket-strip-scheduled']", count: 1
+    assert_select "[data-testid='money-bucket-strip-scheduled'][style='width: 4.0%']", count: 1
+    assert_select "[data-testid='money-bucket-strip-free_to_use']", count: 1
+    assert_select "[data-testid='money-bucket-strip-free_to_use'][style='width: 96.0%']", count: 1
+    refute_select "[data-testid='money-bucket-strip-being_saved']"
+
+    # The strip shows the crossover, not the breakdown: its amounts live in
+    # the popover and its own tooltip text.
+    strip = css_select("[data-testid='money-bucket-strip']").first
+    refute_includes strip.text, money(10_000)
+    refute_includes strip.text, money(400)
+    refute_includes strip.text, money(9_600)
+
+    # Assistive tech and hover users get the figures from the strip's own
+    # tooltip text, not from a rendered breakdown.
+    assert_includes css_select("[data-testid='money-bucket-strip'] [title]").first["title"],
+                   "#{I18n.t("money_buckets.available")}: #{money(10_000)}"
+  ensure
+    Rails.cache = original_cache
   end
 
   test "can only ever show the current family's buckets" do

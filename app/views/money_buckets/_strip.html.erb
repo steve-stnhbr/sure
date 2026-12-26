@@ -1,12 +1,15 @@
 <%# Money at a glance: one compact strip at the top of the desktop left
     sidebar (that sidebar is lg+ only, so the strip is desktop-only by the
-    app's own breakpoint gating). Amounts render from the shared bucket cache;
-    the strip only READS it -- it never triggers the computation, so the
-    layout adds no bucket queries to any page. A fresh family sees dashes at
-    first visit, until the popover or the mobile sheet is opened once.
-    The full breakdown is NOT rendered here: the popover's content lazily
-    fetches GET /money_buckets on first open (DS::Popover frame_src +
-    turbo-frame, the same pattern as the tag dropdown). %>
+    app's own breakpoint gating). The strip only READS the shared bucket
+    cache -- it never triggers the computation, so the layout adds no bucket
+    queries to any page.
+    The strip carries no numbers itself: the buckets are one segmented bar
+    whose total width is the family's available money, scheduled and
+    being_saved drawn as their share and the free_to_use remainder as the
+    prominent fill. The labeled figures stay where the strip's popover keeps
+    them, lazily fetched as GET /money_buckets (DS::Popover frame_src +
+    turbo-frame, the same pattern as the tag dropdown). A fresh family sees a
+    neutral empty track until the popover or the mobile sheet warms the cache. %>
 <% bucket = read_money_bucket %>
 
 <div class="mb-3">
@@ -19,9 +22,9 @@
         mobile_fullwidth: false,
         testid: "money-bucket-strip"
       ) do |popover| %>
-    <% popover.with_button(class: "w-full space-y-0.5 p-3 rounded-xl bg-container hover:bg-container-inset-hover transition-colors text-left focus-ring") do %>
-      <div class="mb-1 flex items-center justify-between">
-        <span class="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-secondary">
+    <% popover.with_button(class: "w-full space-y-2 p-2 rounded-lg text-left focus-ring") do %>
+      <div class="flex items-center justify-between gap-2 pl-2 pr-1.5 py-1 rounded-md text-xs font-medium uppercase tracking-wide text-secondary hover:bg-container-inset-hover transition-colors">
+        <span class="inline-flex items-center gap-1.5 truncate">
           <%= icon("piggy-bank", size: "xs") %>
           <%= t("money_buckets.title") %>
         </span>
@@ -29,27 +32,25 @@
         <%= icon("chevron-down", size: "xs") %>
       </div>
 
-      <% bucket.to_a.to_h.each do |key, amount| %>
-        <div class="flex items-center justify-between gap-2 text-sm" data-testid="money-bucket-strip-<%= key %>">
-          <span class="text-secondary"><%= t("money_buckets.#{key}") %></span>
+      <% if bucket.nil? %>
+        <%# The strip only ever reads the cache, which the popover or the
+            mobile sheet's GET /money_buckets fills. Until one of them has
+            been opened, a single neutral track stands in for the numbers. %>
+        <div class="h-2 rounded-full bg-surface-inset"></div>
+      <% else %>
+        <% shares = money_bucket_segment_shares(bucket) %>
 
-          <span class="font-medium text-primary privacy-sensitive">
-            <%= format_money(amount, precision: 0) %>
-          </span>
-        </div>
-      <% end %>
-
-      <%# Fresh caches read empty, but the strip's rows are part of the layout
-          contract (labels + test ids): render the same four rows with dashes
-          until the bucket has been computed somewhere. %>
-      <% (Money::Bucket::KEYS - bucket.to_a.to_h.keys).each do |key| %>
-        <div class="flex items-center justify-between gap-2 text-sm" data-testid="money-bucket-strip-<%= key %>">
-          <span class="text-secondary"><%= t("money_buckets.#{key}") %></span>
-
-          <span class="font-medium text-primary">
-            –
-          </span>
-        </div>
+        <%= tag.div(
+              class: "flex h-2 gap-px rounded-full overflow-hidden bg-surface-inset",
+              title: money_bucket_strip_text(bucket)
+            ) do %>
+          <% MoneyBucketsHelper::SEGMENT_CLASSES.each do |key, class_name| %>
+            <%# Zero buckets are skipped rather than drawn as zero-width slivers. %>
+            <% if shares[key].to_f.positive? %>
+              <div class="h-full rounded-full <%= class_name %>" style="width: <%= shares[key].round(2) %>%" data-testid="money-bucket-strip-<%= key %>"></div>
+            <% end %>
+          <% end %>
+        <% end %>
       <% end %>
     <% end %>
   <% end %>
