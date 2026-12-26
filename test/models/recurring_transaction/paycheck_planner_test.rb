@@ -49,13 +49,31 @@ class RecurringTransaction::PaycheckPlannerTest < ActiveSupport::TestCase
     assert_nil Planner.new(@family, user: @user).plan
   end
 
-  test "auto-detected inflows never define paydays" do
+  test "auto-detected inflows never define paydays until the user confirms them" do
     penny = create_series(name: "To Car Vault", amount: -0.01, due: Date.current + 2, income: true)
-    penny.update!(manual: false)
+    penny.update!(manual: false, status: "suggested")
     create_series(name: "Rent", amount: 2150, due: Date.current + 10)
 
     assert_nil Planner.new(@family, user: @user).plan,
-               "a recurring one-cent transfer is income by sign and a paycheck by nothing"
+               "an unconfirmed suggestion is a payday by nothing"
+  end
+
+  test "a detection the user accepted defines paydays like a declared one" do
+    # Confirmed detection-born income: manual is false, status is active. Its
+    # payday must slice the periods, so a bill after it is funded by it rather
+    # than piling onto an earlier one-off payday's window.
+    payday = Date.current + 2
+    salary = create_series(name: "Salary", amount: -3000, due: payday, income: true)
+    salary.update!(manual: false)
+    create_series(name: "Rent", amount: 2150, due: payday + 5, preset: "once")
+
+    plan = Planner.new(@family, user: @user).plan(periods_limit: 3)
+
+    assert_equal Date.current, plan.first.starts_on
+    assert_equal payday, plan.second.starts_on, "the accepted payday slices the plan, not just a declared one"
+    assert_equal 3000, plan.second.income
+    assert_equal [ "Salary" ], plan.second.income_sources
+    assert_equal 2150, plan.second.due_total, "the rent after the accepted payday is funded by it"
   end
 
   test "recurring transfers between own depository accounts are not bills; debt transfers are" do
