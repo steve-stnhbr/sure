@@ -71,6 +71,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
           chrome_options.add_argument("--headless=new") if headless
           chrome_options.add_argument("--no-sandbox")
           chrome_options.add_argument("--disable-dev-shm-usage")
+          # The suite's link and button locators are English; a host Chrome
+          # that negotiates another Accept-Language serves the translated UI
+          # and every system test fails at its first click. Login already
+          # looks fields up by type for this reason; pin the language so the
+          # rest of the suite is locale-independent too.
+          chrome_options.add_preference("intl.accept_languages", "en-US")
         end
       end
 
