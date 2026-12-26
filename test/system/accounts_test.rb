@@ -15,8 +15,12 @@ class AccountsTest < ApplicationSystemTestCase
   end
 
   test "pick icon waits for a whole institution domain" do
-    click_link Accountable.from_type("Depository").singular_display_name
-    click_link "Enter account balance"
+    within "turbo-frame#modal" do
+      click_link Accountable.from_type("Depository").singular_display_name
+    end
+    within "turbo-frame#modal" do
+      click_link "Enter account balance"
+    end
     find("summary", text: "Additional details").click
 
     assert_equal "true", find_button("Pick icon")["aria-disabled"]
@@ -61,7 +65,9 @@ class AccountsTest < ApplicationSystemTestCase
 
   test "can create property account" do
     # Step 1: Select property type and enter basic details
-    click_link "Property"
+    within "turbo-frame#modal" do
+      click_link "Property"
+    end
 
     account_name = "[system test] Property Account"
     fill_in "Name*", with: account_name
@@ -139,6 +145,15 @@ class AccountsTest < ApplicationSystemTestCase
         click_button "All"
         click_link "New account"
       end
+
+      # Turbo loads the account-type list into the #modal frame
+      # asynchronously, and the dashboard behind the dialog already shows
+      # links whose text matches a type (the activity feed renders the
+      # fixture credit card as a "Credit Card" account link). Clicking a
+      # type before the frame loads would navigate the whole page to that
+      # account instead. Wait for the frame to open its dialog, and keep
+      # the type clicks scoped to the frame (see assert_account_created).
+      assert_selector "turbo-frame#modal dialog[open]"
     end
 
     # The account page issues a Turbo morph refresh shortly after it loads
@@ -176,14 +191,20 @@ class AccountsTest < ApplicationSystemTestCase
     end
 
     def assert_account_created(accountable_type, &block)
-      click_link Accountable.from_type(accountable_type).singular_display_name
-      # The post-selection panel repopulates via a Turbo stream from the
-      # family broadcast; the balance link can land a beat late under load.
-      # Wait for it explicitly (like open_account_edit_dialog) instead of
-      # racing the first click_link.
+      # Each type click must go to the modal, not to a same-text link on
+      # the dashboard behind it (the activity feed's "Credit Card" account
+      # link has cost test_can_create_credit_card_account a CI flake; the
+      # wrong page, not a late balance link, is why an assert_link before
+      # the click was not enough). A separate within per click: the frame
+      # element is replaced between the type list and the method selector,
+      # so a scope resolved once would go stale mid-flow.
+      within "turbo-frame#modal" do
+        click_link Accountable.from_type(accountable_type).singular_display_name
+      end
       if accountable_type.in?(%w[Depository Investment Crypto Loan CreditCard])
-        assert_link "Enter account balance"
-        click_link "Enter account balance"
+        within "turbo-frame#modal" do
+          click_link "Enter account balance"
+        end
       end
 
       account_name = "[system test] #{accountable_type} Account"
