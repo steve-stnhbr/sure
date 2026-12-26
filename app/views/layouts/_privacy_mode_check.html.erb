@@ -1,5 +1,44 @@
 <script nonce="<%= content_security_policy_nonce %>">
   if (localStorage.getItem('privacyMode') === 'true') {
     document.documentElement.classList.add('privacy-mode');
+
+    // The blur filter above never reaches a `title` tooltip -- the browser
+    // draws those straight from the attribute on hover -- so privacy mode
+    // must remove the titled figures (the money strip carries its four
+    // bucket amounts in one `title`) from the DOM as well. The body has
+    // not parsed yet, so watch it grow and strip titles from every
+    // `.privacy-sensitive` element as it arrives, stashing each one in
+    // `data-privacy-title`. That is the same contract the privacy mode
+    // controller (app/javascript/controllers/privacy_mode_controller.js)
+    // uses once the page's JavaScript has loaded: it owns the strip on
+    // activation and the restore on deactivation; this guard only covers
+    // the parse window before that controller connects.
+    var stash = function (element) {
+      element.setAttribute('data-privacy-title', element.getAttribute('title'));
+      element.removeAttribute('title');
+    };
+
+    var stripTitles = function (root) {
+      if (!document.documentElement.classList.contains('privacy-mode')) return;
+      if (root.nodeType != 1) return;
+
+      if (root.classList.contains('privacy-sensitive') && root.hasAttribute('title')) stash(root);
+      Array.prototype.forEach.call(root.querySelectorAll('.privacy-sensitive[title]'), stash);
+    };
+
+    var guard = new MutationObserver(function (mutations) {
+      mutations.forEach(function (mutation) {
+        if (mutation.type == 'attribute') {
+          stripTitles(mutation.target);
+        } else {
+          Array.prototype.forEach.call(mutation.addedNodes, stripTitles);
+        }
+      });
+    });
+
+    guard.observe(document.documentElement, {
+      childList: true, subtree: true,
+      attributes: true, attributeFilter: [ 'title' ]
+    });
   }
 </script>

@@ -40,8 +40,14 @@
       <% else %>
         <% shares = money_bucket_segment_shares(bucket) %>
 
+        <%# The bar itself is privacy-sensitive: its segment widths encode
+            the family's money, and its title tooltip carries the amounts.
+            A title is invisible to the blur filter, so the privacy mode
+            controller stashes it on activation (the head-level guard in
+            _privacy_mode_check.html.erb covers the first-paint window the
+            controller's script has not yet reached). %>
         <%= tag.div(
-              class: "flex h-2 gap-px rounded-full overflow-hidden bg-surface-inset",
+              class: "flex h-2 gap-px rounded-full overflow-hidden bg-surface-inset privacy-sensitive",
               title: money_bucket_strip_text(bucket)
             ) do %>
           <% MoneyBucketsHelper::SEGMENT_CLASSES.each do |key, class_name| %>

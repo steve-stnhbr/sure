@@ -2,10 +2,11 @@ import { Controller } from "@hotwired/stimulus"
 
 // Privacy Mode Controller
 // Toggles visibility of financial numbers across the page.
-// Elements with class "privacy-sensitive" will be blurred when active.
+// Elements with class "privacy-sensitive" are blurred when active.
 // State persists in localStorage so it survives page navigations.
-// A synchronous inline script in <head> pre-applies the class to prevent
-// a flash of unblurred content on first paint (see _privacy_mode_check.html.erb).
+// A synchronous inline script in <head> pre-applies the class -- and already
+// removes stashed titles -- before the first paint (see
+// _privacy_mode_check.html.erb).
 export default class extends Controller {
   static targets = ["toggle", "iconOn", "iconOff"]
 
@@ -21,11 +22,14 @@ export default class extends Controller {
   }
 
   _apply() {
-    if (this.active) {
-      document.documentElement.classList.add("privacy-mode")
-    } else {
-      document.documentElement.classList.remove("privacy-mode")
-    }
+    document.documentElement.classList.toggle("privacy-mode", this.active)
+
+    // A `title` tooltip is drawn by the browser, not by the page's CSS, so
+    // the blur above never hides it: while privacy mode is on the amounts
+    // a titled element carries (the money strip's bucket figures) would
+    // still surface on hover. Remove the attribute instead, stashing it so
+    // it can be restored on deactivation.
+    this.active ? this._hideTitles() : this._restoreTitles()
 
     // Update button state
     this.toggleTargets.forEach((el) => {
@@ -38,6 +42,26 @@ export default class extends Controller {
     })
     this.iconOffTargets.forEach((el) => {
       el.classList.toggle("hidden", this.active)
+    })
+  }
+
+  // Hide the title of every privacy-sensitive element that carries one. The
+  // head-level guard already did the same for the first paint when privacy
+  // mode was enabled in a previous session, so this covers the interaction
+  // path and elements rendered into the page after activation.
+  _hideTitles() {
+    document.querySelectorAll(".privacy-sensitive[title]").forEach((element) => {
+      element.dataset.privacyTitle = element.title
+      element.removeAttribute("title")
+    })
+  }
+
+  // Put every stashed title back -- by looking up the stash attribute, not
+  // the class, so elements that lost the class mid-way are restored too.
+  _restoreTitles() {
+    document.querySelectorAll("[data-privacy-title]").forEach((element) => {
+      element.title = element.dataset.privacyTitle
+      element.removeAttribute("data-privacy-title")
     })
   }
 }
