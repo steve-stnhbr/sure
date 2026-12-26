@@ -1,0 +1,136 @@
+<%# locals: (analysis:) %>
+
+<%# The deterministic subscription analysis: the "finanzguru" readout the
+    segment is for, built by the analysis PORO from rows this page already
+    loaded. Nothing converses here; every figure has a definable source --
+    where the money goes each month, which series raised their price inside
+    the window, which active ones nobody has paid inside the stale window,
+    and which ones carry the biggest share of the cost. The section stays
+    inside the view's populated branch: a family with no subscriptions
+    meets the empty state below instead. %>
+<% if analysis.anything? %>
+  <div class="space-y-4" id="subscription-analysis" data-testid="subscription-analysis">
+    <%# Totals: the family's subscriptions as one rate, and the biggest of
+        them, so the segment's question -- what is all this for -- has a
+        head answer before the lists deepen it. %>
+    <%= render DS::Card.new class: "space-y-4" do %>
+      <div class="flex items-center gap-2">
+        <%= icon "chart-column", size: "sm" %>
+        <h2 class="text-sm font-medium text-primary"><%= t(".title") %></h2>
+      </div>
+      <div class="grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="analysis-totals">
+        <%= render DS::Stat.new(label: t(".monthly"),
+              value: analysis.monthly ? format_money(analysis.monthly) : "–",
+              value_class: "privacy-sensitive") %>
+        <%= render DS::Stat.new(label: t(".annual"),
+              value: analysis.annual ? format_money(analysis.annual) : "–",
+              value_class: "privacy-sensitive") %>
+        <%= render DS::Stat.new(label: t(".count"), value: analysis.count.to_s) %>
+        <%= render DS::Stat.new(label: t(".biggest"),
+              value: analysis.biggest ? format_money(analysis.biggest.annual) : "–",
+              hint: analysis.biggest&.series&.display_name,
+              value_class: "privacy-sensitive") %>
+      </div>
+      <% if analysis.unconvertible.positive? %>
+        <p class="text-xs text-warning"><%= t("bills.index.unconvertible", count: analysis.unconvertible) %></p>
+      <% end %>
+    <% end %>
+
+    <%# The two questions that need a decision rather than a count: where
+        prices are heading, and which series may have quietly ended. Each
+        hides itself when it has nothing to say. %>
+    <% if analysis.price_rises.any? || analysis.stale.any? %>
+      <div class="grid grid-cols-1 gap-4 <%= "sm:grid-cols-2" if analysis.price_rises.any? && analysis.stale.any? %>">
+        <% if analysis.price_rises.any? %>
+          <%= render DS::Card.new class: "space-y-3" do %>
+            <div class="flex items-center gap-2">
+              <%= icon "trending-up", size: "sm" %>
+              <p class="text-sm font-medium text-primary"><%= t(".price_rises.title") %></p>
+            </div>
+            <div class="space-y-3" data-testid="analysis-price-rises">
+              <% analysis.price_rises.each do |rise| %>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-sm text-primary font-medium truncate"><%= rise.series.display_name %></p>
+                    <p class="text-xs text-secondary">
+                      <%= l(rise.change.effective_on, format: :short) %>
+                      <span class="privacy-sensitive">
+                        <%= t(".price_rises.line",
+                              from: format_money(Money.new(rise.change.previous_amount, rise.change.currency)),
+                              to: format_money(Money.new(rise.change.new_amount, rise.change.currency))) %>
+                      </span>
+                    </p>
+                  </div>
+                  <p class="shrink-0 text-sm font-medium text-warning privacy-sensitive">
+                    <%= format_money(rise.delta || rise.native_delta) %>
+                  </p>
+                </div>
+              <% end %>
+            </div>
+          <% end %>
+        <% end %>
+
+        <% if analysis.stale.any? %>
+          <%= render DS::Card.new class: "space-y-3" do %>
+            <div class="flex items-center gap-2">
+              <%= icon "clock", size: "sm" %>
+              <p class="text-sm font-medium text-primary"><%= t(".stale.title") %></p>
+            </div>
+            <div class="space-y-3" data-testid="analysis-stale">
+              <% analysis.stale.each do |row| %>
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-sm text-primary font-medium truncate"><%= row.series.display_name %></p>
+                    <p class="text-xs text-secondary"><%= t(".stale.hint") %></p>
+                  </div>
+                  <% if row.monthly %>
+                    <p class="shrink-0 text-sm font-medium text-success privacy-sensitive"><%= format_money(row.monthly) %></p>
+                  <% else %>
+                    <p class="shrink-0 text-sm text-secondary privacy-sensitive">
+                      <%= format_money(Money.new(row.series.amount.abs, row.series.currency)) %>
+                    </p>
+                  <% end %>
+                </div>
+              <% end %>
+            </div>
+            <% if analysis.stale_savings %>
+              <p class="text-xs text-secondary">
+                <%= t(".stale.saving") %>
+                <span class="font-medium text-success privacy-sensitive"><%= format_money(analysis.stale_savings) %></span>
+                <%= t(".stale.per_month") %>
+              </p>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <%# The rank order of where the money goes, biggest first, first five
+        only: a follow-up, not a second list of bills. %>
+    <% if analysis.top.any? %>
+      <%= render DS::Card.new class: "space-y-4", data: { testid: "analysis-top-subscriptions" } do %>
+        <div class="flex items-center gap-2">
+          <%= icon "chart-pie", size: "sm" %>
+          <p class="text-sm font-medium text-primary"><%= t(".top.title") %></p>
+        </div>
+        <%= render DS::Table.new(rows: analysis.top, inset: true, label: t(".top.title")) do |table| %>
+          <% table.with_column(t("bills.all.col_name"), class: "w-full max-w-0") do |row| %>
+            <div class="flex items-center gap-3 @lg:gap-4">
+              <%= render "bills/series_avatar", series: row.series %>
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-primary truncate"><%= row.series.display_name %></p>
+                <p class="text-xs text-secondary truncate"><%= frequency_label(row.series) %></p>
+              </div>
+            </div>
+          <% end %>
+          <% table.with_column(t(".monthly"), numeric: true, class: "privacy-sensitive") do |row| %>
+            <span class="font-medium"><%= format_money(row.monthly) %></span>
+          <% end %>
+          <% table.with_column(t(".annual"), numeric: true, class: "privacy-sensitive") do |row| %>
+            <span class="font-medium"><%= format_money(row.annual) %></span>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
+  </div>
+<% end %>

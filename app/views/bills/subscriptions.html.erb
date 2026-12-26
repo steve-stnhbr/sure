@@ -33,6 +33,11 @@
       </div>
     <% end %>
 
+    <%# The finanzguru-style analysis section: deterministic figures from
+        the family's own rows, between the sum (the rollup above) and its
+        parts (the list below). %>
+    <%= render "bills/analysis_subscriptions", analysis: @subscription_analysis %>
+
     <%# One card, like All bills: the filters live with the list they filter,
         and the list sits inside it rather than straight on the page. %>
     <div class="bg-container rounded-xl shadow-border-xs px-3 py-4 lg:p-4 space-y-4">
