@@ -23,6 +23,12 @@ fr:
         search_categories: Rechercher des catégories
         skip_self_labels: Ne pas apprendre des suppositions de Bayes tant qu'elles ne sont pas confirmées ou n'ont pas atteint ce nombre de jours
         skip_self_labels_hint: Confirmée signifie que vous l'avez modifiée ou verrouillée. Une mauvaise supposition n'est pas réinjectée ni renforcée ; une supposition laissée telle quelle aussi longtemps est considérée comme acceptée.
+      auto_categorizer:
+        rule: "Catégoriser avec l'IA"
+        rule_hint: "La règle correspondante, activée et désactivée avec ce réglage dans les règles. Elle catégorise ce que le rapprochement et Bayes laissent ouvert après chaque synchronisation, sans jamais modifier une catégorie définie ou verrouillée. Quand le fournisseur répond avec une confiance calibrée (Jev), le seuil retient les réponses incertaines."
+        needs_provider: "La catégorisation IA nécessite d'abord un fournisseur configuré :"
+        provider_settings: "Réglages du fournisseur"
+      needs_provider: "La catégorisation IA nécessite d'abord un fournisseur configuré."
       classifier:
         apply: Appliquer
         lock_results: Verrouiller les catégories définies par le classifieur
@@ -124,6 +130,8 @@ fr:
         description: Le classifieur bayésien de catégories apprend de vos transactions catégorisées et catégorise les nouvelles avant tout fournisseur d'IA. Les modifications de ces réglages s'appliquent à partir de la prochaine catégorisation ; les transactions déjà catégorisées conservent leur catégorie.
         matcher: Rapprochement
         matcher_description: Remplit les marchands manquants à partir des quasi-doublons, via la règle Rapprochement des marchands (après chaque synchronisation) et avec Lancer. Les marchands enregistrés sont modifiés.
+        auto_categorizer: "Catégorisation IA"
+        auto_categorizer_description: "Attribue avec le fournisseur configuré les catégories que le rapprochement et Bayes laissent ouvertes, à chaque synchronisation."
         matcher_tuning: Réglage du rapprochement des marchands
         merchant: Réglage du marchand
         run: Lancer

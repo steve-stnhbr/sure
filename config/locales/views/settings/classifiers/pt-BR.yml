@@ -23,6 +23,12 @@ pt-BR:
         skip_self_labels_hint: Confirmado significa que você o alterou ou bloqueou. Um palpite errado não é realimentado nem reforçado; um que fica intocado por esse tempo conta como aceito.
       add_rule:
         success: A regra %{name} foi adicionada ao topo das suas regras.
+      auto_categorizer:
+        rule: "Categorizar com IA"
+        rule_hint: "A regra correspondente, ligada e desligada com esta configuração nas Regras. Ela categoriza o que o comparador e o Bayes deixam em aberto após cada sincronização, sem nunca alterar uma categoria definida ou bloqueada. Quando o provedor responde com confiança calibrada (Jev), o limiar retém respostas incertas."
+        needs_provider: "A categorização com IA precisa primeiro de um provedor configurado:"
+        provider_settings: "Configurações do provedor"
+      needs_provider: "A categorização com IA precisa primeiro de um provedor configurado."
       classifier:
         apply: Aplicar
         lock_results: Bloquear as categorias definidas pelo classificador
@@ -126,6 +132,8 @@ pt-BR:
         description: O classificador de categorias Bayes aprende com suas transações categorizadas e categoriza as novas antes de qualquer provedor de IA. Alterações nestas configurações valem a partir da próxima execução da categorização; transações já categorizadas mantêm suas categorias.
         matcher: Identificador
         matcher_description: Preenche estabelecimentos ausentes a partir de transações quase idênticas, como a regra Identificador de estabelecimentos (após cada sincronização) e ao clicar em Executar. Ele altera os estabelecimentos salvos.
+        auto_categorizer: "Categorização com IA"
+        auto_categorizer_description: "Preenche com o provedor configurado as categorias que o comparador e o Bayes deixam em aberto, a cada sincronização."
         matcher_tuning: Calibragem do identificador de estabelecimentos
         merchant: Calibragem do estabelecimento
         run: Executar

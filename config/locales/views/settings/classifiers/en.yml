@@ -23,6 +23,12 @@ en:
         skip_self_labels_hint: Confirmed means you changed or locked it. A wrong guess isn't fed back in and reinforced; one left alone that long counts as accepted.
       add_rule:
         success: The %{name} rule was added to the top of your rules.
+      auto_categorizer:
+        rule: "Categorize with AI"
+        rule_hint: "The matching rule, switched with this setting on the Rules page. It categorizes what the matcher and Bayes leave open after every sync, never changing a set or locked category. When the provider answers with calibrated confidence (Jev), the confidence threshold withholds unsure answers."
+        needs_provider: "AI categorization needs a configured provider first:"
+        provider_settings: "Provider settings"
+      needs_provider: "AI categorization needs a categorization provider configured first."
       classifier:
         apply: Apply
         lock_results: Lock the categories the classifier sets
@@ -126,6 +132,8 @@ en:
         description: The Bayes category classifier learns from your categorized transactions and categorizes new ones before any AI provider. Changes to these settings take effect from the next categorization run; transactions already categorized keep their categories.
         matcher: Matcher
         matcher_description: Fills in missing merchants from near-duplicates, as the Merchant matcher rule (after each sync) and on Run. It changes the merchants stored.
+        auto_categorizer: "AI categorization"
+        auto_categorizer_description: "Fills the categories the matcher and Bayes leave open with the configured provider, on every sync."
         matcher_tuning: Merchant matcher tuning
         merchant: Merchant tuning
         run: Run

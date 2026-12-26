@@ -14,6 +14,9 @@ class Settings::ClassifiersController < ApplicationController
     @evaluation_running = Family::BayesEvaluation.running?(Current.family)
     @weight = Family::BayesEvaluation.weight(Current.family)
     @rules_active = Family::CLASSIFIER_ACTION_TYPES.index_with { |action_type| Current.family.classifier_rule_active?(action_type) }
+    # The AI categorizer's switch needs a provider behind it; without one,
+    # its section explains where to configure that instead.
+    @ai_categorization_available = Ai.available?(:categorize, family: Current.family)
     @add_rule = params[:add_rule].presence_in(Family::CLASSIFIER_ACTION_TYPES)
     @add_rule = nil if @add_rule && Current.family.classifier_rules(@add_rule).exists?
   end
@@ -35,12 +38,14 @@ class Settings::ClassifiersController < ApplicationController
     redirect_to settings_classifier_path, alert: e.record.errors.full_messages.to_sentence
   end
 
-  # The matcher's or Bayes' switch, in step with its rule on the Rules page.
-  # Turning on one whose rule was deleted asks whether to add it again.
+  # The matcher's, Bayes' or the AI categorizer's switch, in step with its
+  # rule on the Rules page. Turning on one whose rule was deleted asks whether
+  # to add it again.
   def rule
     action_type = classifier_action_type
     active = params[:active] == "1"
     if active && !Current.family.classifier_rules(action_type).exists?
+      return redirect_to settings_classifier_path, alert: t(".needs_provider") if ai_rule_without_provider?(action_type)
       return redirect_to settings_classifier_path(add_rule: action_type)
     end
 
@@ -50,6 +55,8 @@ class Settings::ClassifiersController < ApplicationController
 
   def add_rule
     action_type = classifier_action_type
+    return redirect_to settings_classifier_path, alert: t(".needs_provider") if ai_rule_without_provider?(action_type)
+
     Current.family.add_classifier_rule!(action_type)
     redirect_to settings_classifier_path, notice: t(".success", name: Family.classifier_rule_name(action_type))
   end
@@ -111,6 +118,13 @@ class Settings::ClassifiersController < ApplicationController
 
     def classifier_action_type
       params.require(:action_type).presence_in(Family::CLASSIFIER_ACTION_TYPES) || raise(ActionController::BadRequest)
+    end
+
+    # The AI categorizer's rule has nothing to run on without a categorization
+    # provider, so it is never added -- its section points at the provider
+    # settings instead.
+    def ai_rule_without_provider?(action_type)
+      action_type == "auto_categorize" && !Ai.available?(:categorize, family: Current.family)
     end
 
     def settings_params

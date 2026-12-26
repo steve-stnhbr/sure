@@ -27,6 +27,10 @@
 <%= settings_section title: t(".matcher"), subtitle: t(".matcher_description") do %>
   <%= render "settings/classifiers/matcher", settings: @settings, active: @rules_active["fill_similar_merchants"] %>
 <% end %>
+<%# After the matcher and Bayes, the order the cascade itself runs in. %>
+<%= settings_section title: t(".auto_categorizer"), subtitle: t(".auto_categorizer_description") do %>
+  <%= render "settings/classifiers/auto_categorizer", active: @rules_active["auto_categorize"], available: @ai_categorization_available %>
+<% end %>
 <%= settings_section title: t(".auto_tune") do %>
   <%= render "settings/classifiers/evaluation", evaluation: @evaluation, settings: @settings, running: @evaluation_running, weight: @weight %>
 <% end %>

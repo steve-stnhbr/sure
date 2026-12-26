@@ -23,6 +23,12 @@ id:
         skip_self_labels_hint: "Dikonfirmasi berarti Anda mengubah atau menguncinya. Tebakan yang salah tidak dimasukkan kembali dan diperkuat; yang dibiarkan selama itu dianggap disetujui."
       add_rule:
         success: "Aturan %{name} telah ditambahkan ke bagian atas daftar aturan Anda."
+      auto_categorizer:
+        rule: "Kategorisasi dengan AI"
+        rule_hint: "Aturan terkait, dinyalakan dan dimatikan bersama pengaturan ini di Aturan. Aturan ini mengategorikan sisanya setelah setiap sinkronisasi, tanpa pernah mengubah kategori yang sudah terpasang atau terkunci. Bila penyedia menjawab dengan kepercayaan terkalibrasi (Jev), ambang batas menahan jawaban yang tidak pasti."
+        needs_provider: "Kategorisasi AI membutuhkan penyedia yang dikonfigurasi lebih dulu:"
+        provider_settings: "Pengaturan penyedia"
+      needs_provider: "Kategorisasi AI membutuhkan penyedia kategorisasi yang dikonfigurasi lebih dulu."
       classifier:
         apply: "Terapkan"
         lock_results: "Kunci kategori yang ditetapkan pengklasifikasi"
@@ -126,6 +132,8 @@ id:
         description: "Pengklasifikasi kategori Bayes belajar dari transaksi yang sudah Anda kategorikan dan mengkategorikan transaksi baru sebelum penyedia AI mana pun. Perubahan pada pengaturan ini berlaku mulai proses kategorisasi berikutnya; transaksi yang sudah berkategori tetap mempertahankan kategorinya."
         matcher: "Pencocok"
         matcher_description: "Mengisi merchant yang kosong dari transaksi hampir duplikat, seperti aturan Pencocok merchant (setelah setiap sinkronisasi) dan saat Dijalankan. Ini mengubah merchant yang tersimpan."
+        auto_categorizer: "Kategorisasi AI"
+        auto_categorizer_description: "Mengisi kategori yang dibiarkan terbuka oleh pencocok dan Bayes dengan penyedia yang dikonfigurasi, pada setiap sinkronisasi."
         matcher_tuning: "Penyetelan pencocok merchant"
         merchant: "Penyetelan merchant"
         run: "Jalankan"

@@ -484,11 +484,18 @@ class Family < ApplicationRecord
 
   # The matcher and Bayes are rules (Merchant matcher, Category classifier),
   # so they run in the family's rule order; whether one is on is whether a
-  # rule with its action is. Settings → Classifier switches them.
-  CLASSIFIER_ACTION_TYPES = %w[fill_similar_merchants bayes_categorize].freeze
+  # rule with its action is. Settings → Classifier switches them. The AI
+  # categorizer is offered alongside them, but never seeded for a new family:
+  # it depends on a configured categorization provider.
+  CLASSIFIER_ACTION_TYPES = %w[fill_similar_merchants bayes_categorize auto_categorize].freeze
+  SEEDED_CLASSIFIER_ACTION_TYPES = %w[fill_similar_merchants bayes_categorize].freeze
 
   def self.classifier_rule_name(action_type)
-    action_type == "bayes_categorize" ? I18n.t("rules.classifier_rules.category_classifier") : I18n.t("rules.classifier_rules.merchant_matcher")
+    case action_type
+    when "bayes_categorize" then I18n.t("rules.classifier_rules.category_classifier")
+    when "auto_categorize" then I18n.t("rules.classifier_rules.auto_categorizer")
+    else I18n.t("rules.classifier_rules.merchant_matcher")
+    end
   end
 
   def classifier_rules(action_type)
@@ -503,15 +510,18 @@ class Family < ApplicationRecord
     classifier_rules(action_type).find_each { |rule| rule.update!(active: active) }
   end
 
-  # A rule with no conditions at the top of the order, the others moving
-  # down one. Rule groups share the rules' positions (see Rule::Layout), so
-  # they move too.
+  # A rule with no conditions, either at the top of the order or -- for the
+  # AI categorizer -- directly below the last seeded classifier rule standing,
+  # since the cascade runs it after the matcher and Bayes. The rules from the
+  # insertion point down move down one. Rule groups share the rules'
+  # positions (see Rule::Layout), so they move too.
   def add_classifier_rule!(action_type, active: true)
     Rule.transaction do
       Rule.lock_positions!(self)
-      rules.update_all("position = position + 1")
-      rule_groups.update_all("position = position + 1")
-      rules.create!(name: self.class.classifier_rule_name(action_type), resource_type: "transaction", active: active, position: 1,
+      position = classifier_rule_insertion_position(action_type)
+      rules.where("position >= ?", position).update_all("position = position + 1")
+      rule_groups.where("position >= ?", position).update_all("position = position + 1")
+      rules.create!(name: self.class.classifier_rule_name(action_type), resource_type: "transaction", active: active, position: position,
                     actions_attributes: [ { action_type: action_type } ])
     end
   end
@@ -942,9 +952,23 @@ class Family < ApplicationRecord
       )
     end
 
-    # Bayes first, so the matcher lands above it.
+    # Bayes first, so the matcher lands above it. The AI categorizer is not
+    # seeded: it needs a configured provider, and Settings → Classifier offers
+    # it once one exists.
     def add_classifier_rules
-      CLASSIFIER_ACTION_TYPES.reverse_each { |action_type| add_classifier_rule!(action_type) }
+      SEEDED_CLASSIFIER_ACTION_TYPES.reverse_each { |action_type| add_classifier_rule!(action_type) }
+    end
+
+    # Where add_classifier_rule! inserts: below the last seeded classifier
+    # rule for the AI categorizer (the cascade's order: matcher, Bayes, AI),
+    # at the top for everything -- and for the categorizer too when no
+    # seeded rule stands.
+    def classifier_rule_insertion_position(action_type)
+      return 1 unless action_type == "auto_categorize"
+
+      floor = rules.where(id: Rule::Action.where(action_type: SEEDED_CLASSIFIER_ACTION_TYPES).select(:rule_id))
+                   .order(:position).last
+      floor ? floor.position + 1 : 1
     end
 
     def categorizable_transactions

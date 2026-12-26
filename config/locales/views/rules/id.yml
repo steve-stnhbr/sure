@@ -14,6 +14,7 @@ id:
     classifier_rules:
       category_classifier: Pengklasifikasi kategori
       merchant_matcher: Pencocok merchant
+      auto_categorizer: "Kategorisasi AI"
     filters:
       search_label: Cari aturan
       search_placeholder: Cari nama, kondisi, dan tindakan

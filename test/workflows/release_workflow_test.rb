@@ -188,7 +188,7 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
     end
   end
 
-  test "non-force alias step accepts retries and annotated tags but not other commits" do
+  test "alias step accepts retries and annotated tags, advances forward, refuses unrelated commits" do
     with_repo do |dir|
       remote = File.join(dir, "remote.git")
       git!(dir, "init", "--bare", remote)
@@ -198,11 +198,23 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
       git!(dir, "push", "origin", "v0.7.7")
       assert run_step(dir, "merge", "compatibility", "COMPATIBILITY_VERSION" => "0.7.7").first
       original = git!(remote, "rev-parse", "v0.7.7-alpha.3")
+
+      # A newer commit along the same history: the alias advances to it,
+      # which is what keeps a channel's alias tracking its newest release.
+      git!(dir, "commit", "--allow-empty", "-m", "forward")
+      success, output = run_step(dir, "merge", "compatibility", "COMPATIBILITY_VERSION" => "0.7.7-alpha.3")
+      assert success, output
+      advanced = git!(remote, "rev-parse", "v0.7.7-alpha.3")
+      assert_not_equal original, advanced
+      assert_equal git!(dir, "rev-parse", "HEAD"), advanced
+
+      # A commit from an unrelated line: no ancestry, no move.
+      git!(dir, "switch", "--orphan", "unrelated")
       git!(dir, "commit", "--allow-empty", "-m", "different")
       success, output = run_step(dir, "merge", "compatibility", "COMPATIBILITY_VERSION" => "0.7.7-alpha.3")
       assert_not success
       assert_includes output, "refusing to move"
-      assert_equal original, git!(remote, "rev-parse", "v0.7.7-alpha.3")
+      assert_equal advanced, git!(remote, "rev-parse", "v0.7.7-alpha.3")
     end
   end
 

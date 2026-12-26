@@ -23,6 +23,12 @@ nb:
         skip_self_labels_hint: "Bekreftet betyr at du har endret eller låst den. En feil gjetning blir ikke matet inn igjen og forsterket. En som har fått stå urørt så lenge, regnes som godtatt."
       add_rule:
         success: "Regelen %{name} er lagt til øverst i reglene dine."
+      auto_categorizer:
+        rule: "Kategoriser med KI"
+        rule_hint: "Den tilhørende regelen, slås av og på sammen med denne innstillingen i Regler. Den kategoriserer det matcheren og Bayes lar stå åpent etter hver synkronisering, uten å endre en satt eller låst kategori. Når leverandøren svarer med kalibrert konfidens (Jev), holder terskenen tilbake usikre svar."
+        needs_provider: "KI-kategorisering krever først en konfigurert leverandør:"
+        provider_settings: "Leverandørinnstillinger"
+      needs_provider: "KI-kategorisering krever først en konfigurert leverandør."
       classifier:
         apply: "Bruk"
         lock_results: "Lås kategoriene klassifisereren setter"
@@ -124,6 +130,8 @@ nb:
         description: "Bayes-kategoriklassifisereren lærer av de kategoriserte transaksjonene dine og kategoriserer nye før en eventuell AI-leverandør. Endringer i disse innstillingene gjelder fra neste kategoriseringskjøring. Transaksjoner som allerede er kategorisert, beholder kategoriene sine."
         matcher: "Gjenkjenner"
         matcher_description: "Fyller inn manglende forhandlere fra nesten like transaksjoner, både som regelen Forhandlergjenkjenner (etter hver synkronisering) og når du klikker Kjør. Den endrer de lagrede forhandlerne."
+        auto_categorizer: "KI-kategorisering"
+        auto_categorizer_description: "Fyller kategoriene matcheren og Bayes lar stå åpne, med den konfigurerte leverandøren, ved hver synkronisering."
         matcher_tuning: "Justering av forhandlergjenkjenner"
         merchant: "Justering av forhandler"
         run: "Kjør"

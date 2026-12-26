@@ -96,17 +96,52 @@ class Family::ClassifierRulesTest < ActiveSupport::TestCase
     assert_includes transaction.tags, @tag
   end
 
-  private
-    # 10 coffee + 10 groceries, so the Bayes training guard passes (as in
-    # AutoCategorizeTransactionsTest).
-    def train_two_categories
-      10.times { create_transaction(account: @account, name: "Starbucks Coffee", category: @coffee) }
-      10.times { create_transaction(account: @account, name: "Safeway Groceries", category: @groceries) }
-    end
+  # 10 coffee + 10 groceries, so the Bayes training guard passes (as in
+  # AutoCategorizeTransactionsTest).
+  def train_two_categories
+    10.times { create_transaction(account: @account, name: "Starbucks Coffee", category: @coffee) }
+    10.times { create_transaction(account: @account, name: "Safeway Groceries", category: @groceries) }
+  end
 
-    def uncategorized(name)
-      create_transaction(account: @account, name: name).transaction
-    end
+  def uncategorized(name)
+    create_transaction(account: @account, name: name).transaction
+  end
+
+  test "a new family is not seeded an AI categorizer rule" do
+    assert_empty @family.classifier_rules("auto_categorize")
+  end
+
+  test "the AI categorizer slots in below the matcher and Bayes, not at the top" do
+    mine = name_rule("Mine", "Starbucks", tags: [ @tag ])
+
+    @family.add_classifier_rule!("auto_categorize")
+
+    assert_equal [ "Merchant matcher", "Category classifier", "AI categorizer", "Mine" ],
+                 @family.rules.ordered.map(&:name)
+    rule = @family.classifier_rules("auto_categorize").sole
+    assert rule.active?
+    assert_equal "auto_categorize", rule.actions.sole.action_type
+  end
+
+  test "the AI categorizer goes in at the top when no seeded classifier rule stands" do
+    @family.classifier_rules("bayes_categorize").destroy_all
+    @family.classifier_rules("fill_similar_merchants").destroy_all
+    name_rule("Mine", "Starbucks", tags: [ @tag ])
+
+    @family.add_classifier_rule!("auto_categorize")
+
+    assert_equal [ "AI categorizer", "Mine" ], @family.rules.ordered.map(&:name)
+  end
+
+  test "the AI categorizer's switch reads and writes its rule like the others" do
+    @family.add_classifier_rule!("auto_categorize")
+
+    assert @family.classifier_rule_active?("auto_categorize")
+    @family.set_classifier_rule_active!("auto_categorize", false)
+    assert_not @family.classifier_rule_active?("auto_categorize")
+  end
+
+  private
 
     def name_rule(name, match, category: nil, tags: nil, stop_processing: false)
       actions = []
@@ -115,5 +150,5 @@ class Family::ClassifierRulesTest < ActiveSupport::TestCase
       @family.rules.create!(name: name, resource_type: "transaction", active: true, stop_processing: stop_processing,
                             conditions: [ Rule::Condition.new(condition_type: "transaction_name", operator: "like", value: match) ],
                             actions: actions)
-    end
+      end
 end

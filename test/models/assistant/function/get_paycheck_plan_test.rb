@@ -8,13 +8,14 @@ class Assistant::Function::GetPaycheckPlanTest < ActiveSupport::TestCase
   end
 
   test "no declared income returns an error with a hint instead of a fabricated plan" do
-    # A detected inflow is income by sign but declares no payday.
+    # An unconfirmed detection is income by sign but declares no payday; one
+    # the user accepted (active) does, and produces a plan further below.
     @family.recurring_transactions.create!(
       name: "Deposit From Checking", account: accounts(:depository), amount: -0.01,
       currency: "USD", bill_type: "income", manual: false,
       expected_day_of_month: Date.current.day,
       last_occurrence_date: 1.month.ago.to_date, next_expected_date: Date.current,
-      status: "active"
+      status: "suggested"
     )
 
     result = call_tool
