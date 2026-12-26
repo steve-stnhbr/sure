@@ -4,6 +4,7 @@ class Settings::AppearancesController < ApplicationController
   # Renders the user's appearance settings page (the form for #update).
   def show
     @user = Current.user
+    @dashboard_cards = dashboard_cards
   end
 
   # Updates the submitted Appearance preferences under a pessimistic
@@ -53,6 +54,17 @@ class Settings::AppearancesController < ApplicationController
       @user.default_account_order = account_order if AccountOrder::ORDERS.key?(account_order.to_s)
     end
 
+    # Each card switch posts its own form, so only the toggled key arrives, and
+    # it goes through the same one-key writer the dashboard's customize mode
+    # uses. It sits outside the locked block above because that block updates
+    # a snapshot of preferences taken before it ran, so a preference written
+    # by an inner update! would be folded out by the block's final save.
+    (params.dig(:user, :dashboard_cards) || {}).each do |key, value|
+      next unless PagesController::DASHBOARD_SECTION_LAYOUTS.key?(key)
+
+      @user.update_dashboard_section_hidden(key, value == "0")
+    end
+
     # Family-wide (not a per-user preference, unlike the toggles above): it
     # controls what gets written to shared transaction data regardless of
     # which family member is logged in, so only an admin may change it --
@@ -63,4 +75,15 @@ class Settings::AppearancesController < ApplicationController
 
     redirect_to settings_appearance_path
   end
+
+  private
+    # The dashboard cards a user can show or hide, keyed the way the dashboard
+    # itself keys them and in its own order. The insights feed rides the same
+    # preview gate its widget does: a switch for a card this user's dashboard
+    # never renders would be dead furniture.
+    def dashboard_cards
+      keys = PagesController::DASHBOARD_SECTION_LAYOUTS.keys
+      keys -= [ "insights_feed" ] unless preview_features_enabled?
+      keys.to_h { |key| [ key, "pages.dashboard.#{key}.title" ] }
+    end
 end

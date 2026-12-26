@@ -29,6 +29,8 @@ en:
         dashboard_two_column_description: Display dashboard widgets in two columns on large screens, with per-widget width and height controls in each widget's header. When off, widgets stack in a single column.
         dashboard_account_groups_title: Start expanded by default
         dashboard_account_groups_description: These account sections will start expanded on the dashboard and in the account sidebar. You can still collapse them manually at any time.
+        dashboard_cards_title: Show and hide cards
+        dashboard_cards_description: Turn a card off to take it off the dashboard; the remaining cards rearrange into the freed-up space. Your choice applies wherever you sign in.
         split_grouped_title: Group split transactions
         split_grouped_description: Show split transactions grouped under their parent in the transaction list. When off, split children appear as individual rows.
         auto_generate_transaction_names_title: Auto-generate transaction names

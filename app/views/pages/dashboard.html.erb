@@ -123,6 +123,7 @@
         data-sortable-list-target="item"
         data-sortable-list-id="<%= section[:key] %>"
         data-section-key="<%= section[:key] %>"
+        data-testid="<%= section[:key].dasherize %>-section"
         <%= "autofocus" if @just_shown_section == section[:key] %>
         data-controller="dashboard-section<%= " cashflow-expand" if section[:key] == "cashflow_sankey" %>"
         data-dashboard-section-section-key-value="<%= section[:key] %>"

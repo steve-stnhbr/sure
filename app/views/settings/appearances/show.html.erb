@@ -77,6 +77,35 @@
         </div>
       </div>
     <% end %>
+
+    <div class="border-t border-primary mx-3"></div>
+    <div class="p-3">
+      <div class="text-sm space-y-1 mb-3">
+        <p class="text-primary font-medium"><%= t(".dashboard_cards_title") %></p>
+        <p class="text-secondary"><%= t(".dashboard_cards_description") %></p>
+      </div>
+      <div class="grid gap-2 sm:grid-cols-2">
+        <%# One auto-submitting form per card, so a switch for one card can
+            never post the state of a card another tab changed in parallel. %>
+        <% @dashboard_cards.each do |key, title| %>
+          <%= form_with url: settings_appearance_path, method: :patch,
+                data: { controller: "auto-submit-form" } do %>
+            <%= render DS::SettingRow.new(
+                  label: t(title),
+                  class: "rounded-lg px-3 py-2 hover:bg-surface-inset transition-colors"
+                ) do |row| %>
+              <%= render DS::Toggle.new(
+                    id: "user_dashboard_cards_#{key}",
+                    name: "user[dashboard_cards][#{key}]",
+                    checked: !@user.dashboard_hidden_sections.include?(key),
+                    "aria-labelledby": row.label_id,
+                    data: { auto_submit_form_target: "auto" }
+                  ) %>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
   </div>
 <% end %>
 
