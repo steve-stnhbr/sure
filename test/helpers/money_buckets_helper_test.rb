@@ -42,8 +42,10 @@ class MoneyBucketsHelperTest < ActionView::TestCase
            "anything narrower than the threshold stays color-only"
   end
 
-  test "the strip's tooltip text carries the four labeled amounts" do
-    bucket = bucket(available: 1000, scheduled: 200, being_saved: 100, free_to_use: 700)
+  test "the strip's tooltip text carries the five labeled amounts" do
+    income_day = Date.current.next_month.beginning_of_month
+    bucket = bucket(available: 1000, until_income: 350, next_income_on: income_day,
+                     scheduled: 200, being_saved: 100, free_to_use: 700)
     text = money_bucket_strip_text(bucket)
     parts = text.split(" · ")
 
@@ -53,14 +55,31 @@ class MoneyBucketsHelperTest < ActionView::TestCase
       assert_includes parts[index], format_money(bucket.public_send(key), precision: 0),
                       "#{key}'s amount is carried in the tooltip"
     end
+
+    # until_income is the one figure that needs its horizon to read as "this
+    # far": the income date travels with the amount.
+    until_income_row = parts[Money::Bucket::KEYS.index(:until_income)]
+    assert_includes until_income_row, I18n.l(income_day, format: :short)
+  end
+
+  test "a family without a planned income shows the amount without a date" do
+    bucket = bucket(available: 1000, scheduled: 200, being_saved: 100, free_to_use: 700)
+    text = money_bucket_strip_text(bucket)
+    without_date = text.split(" · ")[Money::Bucket::KEYS.index(:until_income)]
+
+    assert_includes without_date, format_money(Money.new(0, "USD"), precision: 0),
+                    "no upcoming income means nothing owed before one"
+    refute_includes without_date, "(", "no date is invented without a planned income"
   end
 
   private
-    # The helper only reads four amounts off its bucket, so for the share math
-    # anything exposing those amounts is a faithful stand-in.
-    def bucket(available:, scheduled:, being_saved:, free_to_use:)
+    # The helper only reads four amounts and their one horizon off its bucket,
+    # so for the share math anything exposing those reads is a faithful stand-in.
+    def bucket(available:, until_income: 0, next_income_on: nil, scheduled:, being_saved:, free_to_use:)
       OpenStruct.new(
         available: Money.new(available, "USD"),
+        until_income: Money.new(until_income, "USD"),
+        next_income_on: next_income_on,
         scheduled: Money.new(scheduled, "USD"),
         being_saved: Money.new(being_saved, "USD"),
         free_to_use: Money.new(free_to_use, "USD")
