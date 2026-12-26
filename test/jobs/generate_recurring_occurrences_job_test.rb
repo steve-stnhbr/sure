@@ -3,6 +3,15 @@ require "test_helper"
 class GenerateRecurringOccurrencesJobTest < ActiveJob::TestCase
   setup do
     @family = families(:dylan_family)
+    # The test suite's default is a null cache store, where every read is nil
+    # and every write evaporates: swap in memory so the detection sweep's
+    # weekly throttle key can actually be observed.
+    @original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+  end
+
+  teardown do
+    Rails.cache = @original_cache
   end
 
   test "without args enqueues one job per non-disabled family" do
@@ -60,5 +69,28 @@ class GenerateRecurringOccurrencesJobTest < ActiveJob::TestCase
     # not one per-series = query for each of the active_count series.
     assert_operator recurrence_rule_queries.size, :<, active_count,
       "Expected recurrence_rules to be batch-loaded (got #{recurrence_rule_queries.size} queries for #{active_count} series)"
+  end
+
+  test "a family with transactions and no series gets detection scheduled" do
+    @family.recurring_transactions.destroy_all
+
+    assert_enqueued_jobs 1, only: IdentifyRecurringTransactionsJob do
+      GenerateRecurringOccurrencesJob.perform_now(@family.id)
+    end
+  end
+
+  test "a family that already has series is not re-scheduled for detection" do
+    assert_no_enqueued_jobs(only: IdentifyRecurringTransactionsJob) do
+      GenerateRecurringOccurrencesJob.perform_now(@family.id)
+    end
+  end
+
+  test "the detection sweep repeats on a weekly throttle key, not every night" do
+    @family.recurring_transactions.destroy_all
+    GenerateRecurringOccurrencesJob.perform_now(@family.id)
+
+    assert_no_enqueued_jobs(only: IdentifyRecurringTransactionsJob) do
+      GenerateRecurringOccurrencesJob.perform_now(@family.id)
+    end
   end
 end
