@@ -12,6 +12,7 @@ pin "utils/sankey_zoom", to: "utils/sankey_zoom.mjs"
 pin "utils/transactions_filter_url", to: "utils/transactions_filter_url.mjs"
 pin "@github/hotkey", to: "@github--hotkey.js" # @3.1.1
 pin "@simonwep/pickr", to: "@simonwep--pickr.js" # @1.9.1
+pin "gridstack", to: "gridstack@14.1.1.js" # @14.1.1
 
 # D3 packages
 pin "d3" # @7.9.0
@@ -62,6 +63,7 @@ pin "utils/sankey_preview_analytics", to: "utils/sankey_preview_analytics.mjs"
 pin "utils/sankey_comparison", to: "utils/sankey_comparison.mjs"
 
 pin "utils/sankey_labels", to: "utils/sankey_labels.mjs"
+pin "utils/dashboard_grid_layout", to: "utils/dashboard_grid_layout.mjs"
 pin "utils/sankey_hit_areas", to: "utils/sankey_hit_areas.mjs"
 pin "utils/dialog_click_outside", to: "utils/dialog_click_outside.mjs"
 pin "utils/sankey_align", to: "utils/sankey_align.mjs"
