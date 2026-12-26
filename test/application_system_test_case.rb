@@ -138,16 +138,24 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     # PATCH: once it answers, <html> carries data-order-saved with the response
     # status. data-order-requests counts the PATCHes as soon as they are sent.
     # Waits for the sortable-list controller to connect first, so keys sent
-    # next are handled.
+    # next are handled, and for the reports-section controllers inside the
+    # list: their toggle listener performs the collapse PATCH. A <details>
+    # opens on its own even without it, so a click that arrives before the
+    # controller connects would assert the open state, but no PATCH is ever
+    # sent and data-order-saved never appears.
     def record_saved_section_order
       page.document.synchronize do
         connected = page.evaluate_script(<<~JS)
           (() => {
             const list = document.querySelector("[data-controller~='sortable-list']");
-            return !!list && !!window.Stimulus.getControllerForElementAndIdentifier(list, "sortable-list");
+            if (!list || !window.Stimulus.getControllerForElementAndIdentifier(list, "sortable-list")) return false;
+            const sections = list.querySelectorAll("[data-controller~='reports-section']");
+            return Array.from(sections).every(section =>
+              window.Stimulus.getControllerForElementAndIdentifier(section, "reports-section")
+            );
           })()
         JS
-        raise Capybara::ExpectationNotMet, "sortable-list is not connected" unless connected
+        raise Capybara::ExpectationNotMet, "sortable-list or reports-section controllers are not connected" unless connected
       end
 
       page.execute_script(<<~JS)
