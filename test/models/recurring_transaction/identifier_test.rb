@@ -1103,6 +1103,97 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     assert_nil paycheck.category_id
   end
 
+  test "a mirrored internal movement becomes one transfer series, not a bill and an income" do
+    checking = @family.accounts.first
+    card = @family.accounts.where.not(id: checking.id).find { |account| account.accountable_type != "Investment" }
+
+    # The card payment drafts checking and lands on the card a day later:
+    # two ordinary-looking patterns on two accounts, one internal movement.
+    [ 0, 1, 2 ].each do |months_ago|
+      checking.entries.create!(
+        date: months_ago.months.ago.beginning_of_month + 4.days,
+        amount: 963, currency: "USD", name: "Amex Payment",
+        entryable: Transaction.new
+      )
+      card.entries.create!(
+        date: months_ago.months.ago.beginning_of_month + 5.days,
+        amount: -963, currency: "USD", name: "Amex Payment",
+        entryable: Transaction.new
+      )
+    end
+
+    @identifier.identify_recurring_patterns
+
+    series = @family.recurring_transactions.reload
+    assert_equal 1, series.count, "one internal movement must not become a bill AND an income row"
+    transfer = series.first
+    assert transfer.typed_transfer?
+    assert_equal checking.id, transfer.account_id
+    assert_equal card.id, transfer.destination_account_id
+    assert_equal 963, transfer.amount
+    assert transfer.suggested?
+  end
+
+  test "an inflow pattern with no mirrored outflow is still proposed as income" do
+    savings = @family.accounts.where.not(id: @family.accounts.first.id)
+      .find { |account| account.accountable_type != "Investment" }
+
+    [ 0, 1, 2 ].each do |months_ago|
+      savings.entries.create!(
+        date: months_ago.months.ago.beginning_of_month + 4.days,
+        amount: -200, currency: "USD", name: "Side Gig Payout",
+        entryable: Transaction.new
+      )
+    end
+
+    @identifier.identify_recurring_patterns
+
+    series = @family.recurring_transactions.reload
+    assert_equal 1, series.count
+    assert series.first.typed_income?
+    assert_nil series.first.destination_account_id
+  end
+
+  test "a series that lapsed once and demonstrably resumed still reads on its cadence" do
+    account = @family.accounts.first
+
+    # Monthly on day 1 for three months, a four-month lapse, then current
+    # again for three: ten years of this shape was the diagnosed real case.
+    [ 0, 1, 2, 6, 7, 8 ].each do |months_ago|
+      account.entries.create!(
+        date: months_ago.months.ago.beginning_of_month,
+        amount: 45, currency: "USD", name: "Gym Membership",
+        entryable: Transaction.new
+      )
+    end
+
+    @identifier.identify_recurring_patterns
+
+    series = @family.recurring_transactions.reload
+    assert_equal 1, series.count, "a single lapse with resumption is a live series"
+    assert series.first.typed_bill?
+    assert_equal 6, series.first.occurrence_count
+  end
+
+  test "a series whose gaps lapse more than once is still no cadence at all" do
+    account = @family.accounts.first
+
+    # Two separate dead stretches: resumed for two months, lapsed again, and
+    # the years before that lapsed too. The first lapse is never followed by
+    # enough in-band gaps, and the second disqualifies the run outright.
+    [ 0, 1, 5, 6, 12 ].each do |months_ago|
+      account.entries.create!(
+        date: months_ago.months.ago.beginning_of_month,
+        amount: 45, currency: "USD", name: "Podcast Donations",
+        entryable: Transaction.new
+      )
+    end
+
+    @identifier.identify_recurring_patterns
+
+    assert_equal 0, @family.recurring_transactions.reload.count
+  end
+
   private
     # Simulates a bill edit landing between the identifier's load of the
     # series and its write: once the named step (which runs after the load)

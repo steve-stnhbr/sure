@@ -56,6 +56,12 @@ class RecurringTransaction
     # monthly bound is the historical gate.
     LIVE_WITHIN_DAYS = { weekly: 14, biweekly: 21, monthly: 45, quarterly: 100, annual: 370 }.freeze
 
+    # The far side of an internal movement rarely posts the same day as its
+    # source leg (a card payment drafts the checking account today and lands
+    # on the card a day or two later; a savings sweep can trail by a week of
+    # settlement). Legs pairing within this window count as one transfer.
+    MIRROR_DATE_TOLERANCE_DAYS = 7
+
     # Month-anchored subscriptions land inside a detection-only window wider
     # than the payment path's: a charge due on a weekend posts on the next
     # business day and a statement batch can shift postings by a week, so the
@@ -211,6 +217,17 @@ class RecurringTransaction
       three_months_ago = 3.months.ago.to_date
       recurring_patterns = collect_patterns(min_occurrences: 3)
 
+      # Internal movement between the family's own accounts arrives as one
+      # outflow pattern in the source account and a mirrored inflow pattern in
+      # the destination -- card payments, savings sweeps, loan drafts that the
+      # provider never linked into a Transfer pair. Left alone, each side is
+      # proposed separately, so every internal sweep shows up twice: as a bill
+      # AND as income. A mirrored pair instead becomes one suggested transfer
+      # series on the source account with the destination set to the mirror's,
+      # the shape the rest of the subsystem already understands.
+      mirrors_by_outflow = transfer_mirrors_by_outflow(recurring_patterns)
+      mirrored_inflows = mirrors_by_outflow.values
+
       # Claim-or-create. Existing rows are grouped by identity (merchant or
       # name, currency, account) and each pattern claims the nearest existing
       # series whose amount sits within tolerance -- INCLUDING manual and
@@ -222,6 +239,15 @@ class RecurringTransaction
       preload_series_to_refresh(recurring_patterns, existing_by_identity)
 
       recurring_patterns.each do |pattern|
+        # A mirrored pair is one internal movement, recorded once: the outflow
+        # leg claims or creates a transfer series, so the inflow leg is never
+        # offered as a bill or an income source on its own.
+        if (mirror = mirrors_by_outflow[pattern])
+          claim_or_create_transfer_series(pattern, mirror)
+          next
+        end
+        next if mirrored_inflows.include?(pattern)
+
         identity = pattern_identity(pattern)
         candidates = existing_by_identity[identity] || []
         claimed = nearest_within_tolerance(candidates, pattern[:expected_amount_avg])
@@ -559,6 +585,102 @@ class RecurringTransaction
           pattern[:currency], pattern[:account_id], nil ]
       end
 
+      # Outflow pattern -> its mirrored inflow pattern, for the internal
+      # movements MIRROR_DATE_TOLERANCE_DAYS describes. Patterns share a flow
+      # key when they name the same payee in the same currency -- label
+      # compared through cluster_label, exactly the way the claim-or-create
+      # pass groups series -- and a pair mirrors when the legs live on
+      # different accounts, near-equal amounts vote the same obligation, and
+      # every inflow occurrence posts within tolerance of an outflow one.
+      def transfer_mirrors_by_outflow(patterns)
+        inflows_by_flow_key = Hash.new { |hash, key| hash[key] = [] }
+        patterns.each do |pattern|
+          next unless pattern[:amount].negative?
+          inflows_by_flow_key[flow_key(pattern)] << pattern
+        end
+
+        mirrors = {}
+        patterns.each do |outflow|
+          next unless outflow[:amount].positive?
+          mirror = inflows_by_flow_key[flow_key(outflow)]
+            .find { |inflow| mirrored_flow?(outflow, inflow) }
+          mirrors[outflow] = mirror if mirror
+        end
+        mirrors
+      end
+
+      def flow_key(pattern)
+        identifier = pattern[:merchant_id].present? ? [ :merchant, pattern[:merchant_id] ] : [ :name, cluster_label(pattern[:name]) ]
+        [ identifier, pattern[:currency] ]
+      end
+
+      def mirrored_flow?(outflow, inflow)
+        return false if outflow[:account_id] == inflow[:account_id]
+        return false unless within_tolerance?(outflow[:expected_amount_avg], inflow[:expected_amount_avg].abs)
+
+        outflow_dates = outflow[:entries].map(&:date)
+        inflow[:entries].all? do |entry|
+          outflow_dates.any? { |date| (entry.date - date).abs <= MIRROR_DATE_TOLERANCE_DAYS }
+        end
+      end
+
+      # The mirror's outflow leg either claims an existing series on the
+      # account pair -- including the manual one the user marked themselves
+      # and the ended one they dismissed, either of which must not be
+      # recreated -- or lands as one suggested transfer series. The surround-
+      # ing sub-systems (matcher, allocator, paycheck planner) already read
+      # the destination_account_id shape, so nothing else changes for them.
+      def claim_or_create_transfer_series(outflow, mirror)
+        existing = family.recurring_transactions
+          .where(account_id: outflow[:account_id], destination_account_id: mirror[:account_id])
+          .select { |recurring| transfer_identity_matches?(recurring, outflow) }
+
+        claimed = existing.min_by { |recurring| (recurring.amount - outflow[:expected_amount_avg]).abs }
+        if claimed
+          claimed_series_ids << claimed.id
+          return
+        end
+
+        series = family.recurring_transactions.new(
+          account_id: outflow[:account_id],
+          destination_account_id: mirror[:account_id],
+          merchant_id: outflow[:merchant_id],
+          name: outflow[:merchant_id].present? ? nil : outflow[:name],
+          currency: outflow[:currency],
+          dedup_scope: outflow[:expected_amount_avg].round(2).to_s("F"),
+          amount: outflow[:amount],
+          expected_amount_min: outflow[:expected_amount_min],
+          expected_amount_max: outflow[:expected_amount_max],
+          expected_amount_avg: outflow[:expected_amount_avg],
+          expected_day_of_month: outflow[:expected_day_of_month],
+          last_occurrence_date: outflow[:last_occurrence_date],
+          next_expected_date: calculate_next_expected_date(outflow[:last_occurrence_date], outflow[:expected_day_of_month]),
+          occurrence_count: outflow[:occurrence_count],
+          status: "suggested",
+          bill_type: "transfer",
+          manual: false,
+          matcher_hints: outflow[:name] ? { "detected_name" => outflow[:name] } : {}
+        )
+
+        apply_detected_schedule(series, outflow)
+        series.save!
+        claimed_series_ids << series.id
+        series
+      end
+
+      # A series claims the outflow leg of a mirrored pair when it identifies
+      # the same payee (merchant or cluster label) and runs between the same
+      # accounts. Amount is deliberately NOT part of this match: variable
+      # sweep amounts are the same standing movement at a different volume,
+      # and the unique index keeps tiers apart through dedup_scope.
+      def transfer_identity_matches?(recurring, outflow)
+        if outflow[:merchant_id].present?
+          recurring.merchant_id == outflow[:merchant_id]
+        else
+          recurring.merchant_id.nil? && cluster_label(recurring.matcher_name) == cluster_label(outflow[:name])
+        end
+      end
+
       # The key two raw labels must share for detection to group them as one
       # payee: LabelNormalizer's deterministic noise strip first, then the
       # focused CLUSTER_LABEL_NOISE matchers for label residue a display name
@@ -862,7 +984,7 @@ class RecurringTransaction
 
         CADENCE_BANDS.each do |cadence, (core, skip_bound)|
           next unless gaps.any? { |gap| core.cover?(gap) }
-          next unless skip_bound.nil? || gaps.all? { |gap| gap <= skip_bound }
+          next unless skip_bound.nil? || gaps_fit_skip_bound?(gaps, skip_bound)
 
           next if %i[weekly biweekly].include?(cadence) && dates.map(&:wday).uniq.size > 1
           if %i[monthly quarterly annual].include?(cadence)
@@ -913,6 +1035,26 @@ class RecurringTransaction
       # for the clustering math above.
       def circular_distance(day1, day2)
         Schedule.circular_day_distance(day1, day2)
+      end
+
+      # Whether a cluster's gaps respect a cadence's skip bound: either every
+      # gap sits inside it (the historical rule -- a wholly missed month still
+      # reads as monthly, a series dead for whole cycles does not), or the
+      # cluster shows exactly ONE lapse past it and demonstrably resumed
+      # afterwards, with at least two further in-band gaps. One oversized gap
+      # is a suspended-then-restarted subscription (a diagnosed real case: ten
+      # years of monthly charges, one four-month lapse, current ever since);
+      # two are a series that ran dead and occasionally repeats, which stays
+      # out of every cadence. Liveness is the final judge either way: a series
+      # whose last charge outlived LIVE_WITHIN_DAYS is not re-proposed no
+      # matter how the gaps voted.
+      def gaps_fit_skip_bound?(gaps, skip_bound)
+        return true if gaps.all? { |gap| gap <= skip_bound }
+
+        lapse_index = gaps.index { |gap| gap > skip_bound }
+        return false unless gaps.count { |gap| gap > skip_bound } == 1
+
+        gaps[(lapse_index + 1)..].count { |gap| gap <= skip_bound } >= 2
       end
 
       # Calculate the expected day based on the most common day

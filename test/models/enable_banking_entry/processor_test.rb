@@ -209,6 +209,69 @@ class EnableBankingEntry::ProcessorTest < ActiveSupport::TestCase
     assert_includes entry.notes, "Détail comptable interne"
   end
 
+  test "a PayPal SEPA collection names the entry after the remittance payee, not the aggregator" do
+    tx = {
+      entry_reference: "ref_paypal_sepa",
+      transaction_id: nil,
+      booking_date: Date.current.to_s,
+      transaction_amount: { amount: "10.99", currency: "EUR" },
+      creditor: { name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A." },
+      debtor: nil,
+      bank_transaction_code: nil,
+      credit_debit_indicator: "DBIT",
+      remittance_information: [ "PP.4843.PP . SPOTIFY, Ihr Einkauf bei SPOTIFY" ],
+      status: "BOOK"
+    }
+
+    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
+    entry = @account.entries.find_by!(external_id: "enable_banking_ref_paypal_sepa")
+
+    assert_equal "SPOTIFY", entry.name
+    assert entry.notes.include?("PP.4843.PP . SPOTIFY"), "the aggregator's routing line stays recorded in notes"
+    assert_equal "SPOTIFY", entry.entryable.merchant.name
+  end
+
+  test "a PayPal SEPA collection drops a storefront domain from the remittance payee" do
+    tx = {
+      entry_reference: "ref_paypal_domain",
+      transaction_id: nil,
+      booking_date: Date.current.to_s,
+      transaction_amount: { amount: "15.99", currency: "EUR" },
+      creditor: { name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A." },
+      debtor: nil,
+      bank_transaction_code: nil,
+      credit_debit_indicator: "DBIT",
+      remittance_information: [ "PP.1234.PP . NETFLIX.COM, Ihr Einkauf bei NETFLIX.COM" ],
+      status: "BOOK"
+    }
+
+    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
+    entry = @account.entries.find_by!(external_id: "enable_banking_ref_paypal_domain")
+
+    assert_equal "NETFLIX", entry.name
+    assert_equal "NETFLIX", entry.entryable.merchant.name
+  end
+
+  test "a PayPal counterparty without a structured remittance keeps the aggregator name" do
+    tx = {
+      entry_reference: "ref_paypal_unstructured",
+      transaction_id: nil,
+      booking_date: Date.current.to_s,
+      transaction_amount: { amount: "25.00", currency: "EUR" },
+      creditor: { name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A." },
+      debtor: nil,
+      bank_transaction_code: nil,
+      credit_debit_indicator: "DBIT",
+      remittance_information: [ "474836 XXXXXX 6879" ],
+      status: "BOOK"
+    }
+
+    EnableBankingEntry::Processor.new(tx, enable_banking_account: @enable_banking_account).process
+    entry = @account.entries.find_by!(external_id: "enable_banking_ref_paypal_unstructured")
+
+    assert_equal "PayPal (Europe) S.a.r.l. et Cie, S.C.A.", entry.name
+  end
+
   test "imports transaction with real merchant name instead of generic POS terminal line (issue #2935)" do
     tx = {
       entry_reference: "ref_pos_2935",

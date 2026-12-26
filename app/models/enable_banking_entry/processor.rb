@@ -8,6 +8,22 @@ class EnableBankingEntry::Processor
   # Small-merchant card terminal providers that prefix the payee with "KEYWORD *"
   PAYMENT_PROCESSOR_PREFIX = /\A(SUMUP|SQ|IZETTLE|ZETTLE|PAYPAL)\s*\*\s*/i
 
+  # Payment aggregators the bank names as the counterparty of every purchase
+  # they route: PayPal SEPA collections all run through "PayPal (Europe)
+  # S.a.r.l." no matter who was actually paid. The counterparty identifies
+  # the rail, never the payee, so a whole family's subscriptions collapse into
+  # one undetectable "PayPal" group unless the payee is read out of the
+  # structured remittance instead.
+  AGGREGATOR_COUNTERPARTY = /\APayPal\b/i
+
+  # The payee inside a PayPal SEPA collection's remittance, which reads
+  # "PP.<ref>.PP . <Payee>, Ihr Einkauf bei <Payee>" (the closing clause is
+  # locale-specific). Only this exact, aggregator-authored structure is
+  # trusted as a payee -- free POS text stays subject to the known-merchant
+  # rules below, so #2935's stance against inventing merchants from noise
+  # is unchanged.
+  PAYPAL_REMITTANCE_PAYEE = /\APP\.\d+\.PP\s*\.\s*(?<payee>[^,;|]+)/i
+
   # Payment wallets that some ASPSPs prefix onto the descriptor of a card
   # purchase, e.g. "Apple pay: <payee and terminal text>". The wallet is how the
   # card was presented, not who was paid, so it is stripped before anything reads
@@ -457,7 +473,17 @@ class EnableBankingEntry::Processor
       # any remittance_information
 
       counterparty = counterparty_name
-      return counterparty if counterparty.present? && !technical_card_counterparty?(counterparty)
+      if counterparty.present? && !technical_card_counterparty?(counterparty)
+        # An aggregator counterparty is the rail, not the payee: naming every
+        # PayPal purchase "PayPal" hides the subscriptions detection should
+        # find behind one giant label. The structured remittance payee wins;
+        # the aggregator only stays when the remittance says nothing useful.
+        return counterparty unless aggregator_counterparty?(counterparty)
+
+        payee = aggregator_remittance_payee
+        return payee if payee
+        return counterparty
+      end
 
       # Some institutions (e.g. Wise) use technical CARD-* identifiers as counterparties
       # Prefer remittance_information first in that case since it contains the real merchant label for Wise
@@ -838,7 +864,18 @@ class EnableBankingEntry::Processor
 
     def merchant_name_candidate
       counterparty = counterparty_name.to_s.strip
-      return counterparty if counterparty.present? && !technical_card_counterparty?(counterparty)
+      if counterparty.present? && !technical_card_counterparty?(counterparty)
+        # The same aggregator rule as #name: a merchant row keyed "PayPal"
+        # sorts every PayPal purchase into it, which no categorization or
+        # detection can ever recover from. The structured remittance payee is
+        # the merchant; the aggregator only backs it up when its structure
+        # is not present.
+        return counterparty unless aggregator_counterparty?(counterparty)
+
+        payee = aggregator_remittance_payee
+        return payee if payee
+        return counterparty
+      end
 
       remittance = primary_remittance_information
       return nil if remittance.blank?
@@ -852,6 +889,30 @@ class EnableBankingEntry::Processor
       # signal, no known-merchant match) stays out of scope, unchanged from #2935.
       return remittance.truncate(100, omission: "") if technical_card_counterparty?(counterparty)
       return remittance if known_merchant_names.include?(remittance)
+
+      nil
+    end
+
+    # The counterparty is a payment aggregator rail rather than the payee;
+    # see AGGREGATOR_COUNTERPARTY.
+    def aggregator_counterparty?(value)
+      value.to_s.match?(AGGREGATOR_COUNTERPARTY)
+    end
+
+    # The payee a PayPal SEPA collection names in its structured remittance,
+    # read through remittance_information_lines so wallet prefixes are gone.
+    # None of the generic remittance heuristics apply here: the payee sits in
+    # PayPal's own fixed format, which is what makes trusting it safe. A
+    # trailing storefront domain is dropped ("NETFLIX.COM" -> "NETFLIX") so
+    # the name groups with the brand's other payment lines.
+    def aggregator_remittance_payee
+      remittance_information_lines.each do |line|
+        match = line.match(PAYPAL_REMITTANCE_PAYEE)
+        next unless match
+
+        payee = match[:payee].strip.sub(/\.(?:com|de|eu|net|org)\z/i, "")
+        return payee if payee.gsub(/[^\p{L}]/, "").length >= 3
+      end
 
       nil
     end
