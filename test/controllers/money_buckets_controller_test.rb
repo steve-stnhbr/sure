@@ -34,6 +34,10 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     # The breakdown arrives inside the lazy popover's Turbo frame (a direct
     # visit renders the same frame the strip's popover link fills).
     assert_select "turbo-frame[id=money_bucket_popover]"
+    # The frame's interior supplies the same container spacing the popover
+    # convention uses, so the breakdown is not hemmed against the frame
+    # edges (the DS::Popover panel wrapper only pads vertically).
+    assert_select "turbo-frame[id=money_bucket_popover] .p-4 dl"
 
     labels = css_select("dl dt").map(&:text).map(&:strip)
     assert_equal [ :available, :scheduled, :being_saved, :free_to_use ].map { |key|
@@ -104,9 +108,12 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     strip = css_select("[data-testid='money-bucket-strip']").first
     refute_includes strip.text, "–"
     refute_match /\d/, strip.text
+    # The empty track keeps the warmed bar's height, so the strip never jumps
+    # when the cache first warms.
+    assert_select "[data-testid='money-bucket-strip'] .h-5", count: 1
   end
 
-  test "the warmed strip draws one proportional segmented bar, with no numbers" do
+  test "the warmed strip draws one proportional segmented bar labeled at a glance" do
     original_cache = Rails.cache
     Rails.cache = ActiveSupport::Cache::MemoryStore.new
 
@@ -132,12 +139,13 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-testid='money-bucket-strip-free_to_use'][style='width: 96.0%']", count: 1
     refute_select "[data-testid='money-bucket-strip-being_saved']"
 
-    # The strip shows the crossover, not the breakdown: its amounts live in
-    # the popover and its own tooltip text.
+    # The strip shows the crossover, not the breakdown: its wide segments
+    # carry their amounts at a glance, with the slivers and the fine detail
+    # (available included) left to the popover and the tooltip.
     strip = css_select("[data-testid='money-bucket-strip']").first
     refute_includes strip.text, money(10_000)
     refute_includes strip.text, money(400)
-    refute_includes strip.text, money(9_600)
+    assert_includes strip.text, money(9_600)
 
     # Assistive tech and hover users get the figures from the strip's own
     # tooltip text, not from a rendered breakdown.
@@ -145,6 +153,77 @@ class MoneyBucketsControllerTest < ActionDispatch::IntegrationTest
                    "#{I18n.t("money_buckets.available")}: #{money(10_000)}"
   ensure
     Rails.cache = original_cache
+  end
+
+  test "the warmed strip labels only segments wide enough for a figure" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+    sign_in @user
+    checking = create_account(name: "Checking", balance: 1_000)
+    rent = create_series(name: "Rent", account: checking, amount: 400)
+    open_occurrence(rent, due_on: in_month_date)
+
+    get money_buckets_path
+    assert_response :success
+
+    get root_path
+    assert_response :success
+
+    # Scheduled takes 40% here, free_to_use the 60% remainder, so both
+    # segments clear the label threshold and both carry their amounts.
+    scheduled_label = css_select("[data-testid='money-bucket-strip-scheduled'] span").first
+    assert_equal money(400), scheduled_label.text.strip
+    assert_includes scheduled_label["class"], "tabular-nums"
+    assert_includes scheduled_label["class"], "text-[10px]"
+    assert_includes scheduled_label["class"], MoneyBucketsHelper::SEGMENT_LABEL_CLASSES[:scheduled]
+
+    free_label = css_select("[data-testid='money-bucket-strip-free_to_use'] span").first
+    assert_equal money(600), free_label.text.strip
+    assert_includes free_label["class"], MoneyBucketsHelper::SEGMENT_LABEL_CLASSES[:free_to_use]
+
+    # The bar itself has grown to its number-bearing height.
+    bar = css_select("[data-testid='money-bucket-strip'] [title]").first
+    assert_includes bar["class"], "h-5"
+    assert_includes bar["class"], "privacy-sensitive"
+  ensure
+    Rails.cache = original_cache
+  end
+
+  test "the warmed strip leaves slivers color-only instead of smashing their figures" do
+    original_cache = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+
+    sign_in @user
+    checking = create_account(name: "Checking", balance: 10_000)
+    rent = create_series(name: "Rent", account: checking, amount: 400)
+    open_occurrence(rent, due_on: in_month_date)
+
+    get money_buckets_path
+    assert_response :success
+
+    get root_path
+    assert_response :success
+
+    # Scheduled is the 4% left of the family's 10,000 available -- a sliver
+    # that keeps its color but never prints a squeezed figure.
+    assert_select "[data-testid='money-bucket-strip-scheduled'][style='width: 4.0%']", count: 1
+    assert_select "[data-testid='money-bucket-strip-scheduled'] span", count: 0
+    assert_select "[data-testid='money-bucket-strip-free_to_use'] span", count: 1
+  ensure
+    Rails.cache = original_cache
+  end
+
+  test "the mobile sheet flavour keeps the sheet's own body padding" do
+    sign_in @user
+    get money_buckets_path, headers: { "Turbo-Frame" => "sheet" }
+    assert_response :success
+
+    # The breakdown rides in the DS::Sheet body, whose own wrapper already
+    # pads it (px-4), so the popover's interior padding must never double
+    # up here.
+    assert_select "turbo-frame[id=sheet] dl"
+    refute_select "turbo-frame[id=sheet] .p-4"
   end
 
   test "can only ever show the current family's buckets" do

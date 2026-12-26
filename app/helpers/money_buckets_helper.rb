@@ -19,6 +19,24 @@ module MoneyBucketsHelper
     free_to_use: "bg-success"
   }.freeze
 
+  # The strip is at a glance: one thicker bar (h-5 instead of the old
+  # h-2 rule) carries each segment's amount as a small tabular figure inside
+  # it. Below this share a segment is a sliver too narrow to hold a
+  # formatted amount: a smaller share only crowds the figure, so the
+  # segment stays color-only and the strip's tooltip, the popover and the
+  # mobile sheet carry the exact amount.
+  SEGMENT_LABEL_MIN_SHARE = 15.0
+
+  # In-bar figures need AA contrast on every fill in BOTH themes, per the
+  # fill/label contrast note in DS::Pill: the warning fill is a yellow in light
+  # and dark, where black clears it both ways, while the blue and green fills
+  # carry white in light but their dark-theme lightened tones demand black.
+  SEGMENT_LABEL_CLASSES = {
+    scheduled: "text-black",
+    being_saved: "text-white theme-dark:text-black",
+    free_to_use: "text-white theme-dark:text-black"
+  }.freeze
+
   # The four money-at-a-glance buckets for the signed in family, computed at
   # most once per five minutes per user -- exactly the caching Money::Bucket's
   # header prescribes. The key is user-scoped because the available bucket
@@ -71,9 +89,18 @@ module MoneyBucketsHelper
     shares.transform_values { |value| value / denominator * 100 }
   end
 
-  # The strip carries no numbers on its own -- the bar reads, the popover
-  # owns the labeled breakdown -- so its tooltip carries each bucket's
-  # labeled amount for hover users and assistive tech instead.
+  # Whether a segment is wide enough to carry its amount as an in-bar label:
+  # `SEGMENT_LABEL_MIN_SHARE` of the strip. Narrower segments stay color-only
+  # slivers whose figures live with the strip's tooltip, the popover and the
+  # mobile sheet instead of being smashed into the bar.
+  def money_bucket_segment_labeled?(share)
+    share >= SEGMENT_LABEL_MIN_SHARE
+  end
+
+  # The strip's in-bar labels carry the wide segments' amounts now, but the
+  # slivers and the fine detail still reach for the tooltip: hover users and
+  # assistive tech get the four labeled amounts (available included, which
+  # splits off no segment) from the strip's own title text.
   def money_bucket_strip_text(bucket)
     Money::Bucket::KEYS.map do |key|
       "#{t("money_buckets.#{key}")}: #{format_money(bucket.public_send(key), precision: 0)}"

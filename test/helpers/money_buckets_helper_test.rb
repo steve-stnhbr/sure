@@ -1,9 +1,9 @@
 require "test_helper"
 
-# The strip's segment math: what share of the bar each drawn bucket takes, so
-# the strip can render one proportional bar instead of numeric rows. The
+# The strip's segment math: what share of the bar each drawn bucket takes, and
+# which segments are wide enough to carry their amount as an in-bar label. The
 # bucket amounts themselves stay in `Money::Bucket`'s hands; this module only
-# decides how the bar hands out the width.
+# decides how the bar hands out the width, and how much fits in it.
 class MoneyBucketsHelperTest < ActionView::TestCase
   # format_money lives in ApplicationHelper, not MoneyBucketsHelper.
   include ApplicationHelper
@@ -29,6 +29,17 @@ class MoneyBucketsHelperTest < ActionView::TestCase
     bucket = bucket(available: 0, scheduled: 0, being_saved: 0, free_to_use: 0)
 
     assert_empty money_bucket_segment_shares(bucket)
+  end
+
+  test "only segments wide enough to hold a figure carry an in-bar label" do
+    # `SEGMENT_LABEL_MIN_SHARE` is the cutoff: at or above it the strip prints
+    # the bucket's amount inside the segment, below it the segment stays a
+    # color-only sliver that the tooltip and the popover carry instead.
+    assert money_bucket_segment_labeled?(MoneyBucketsHelper::SEGMENT_LABEL_MIN_SHARE),
+           "a share at the threshold is labeled"
+    assert money_bucket_segment_labeled?(30.0), "a clearly wide segment is labeled"
+    refute money_bucket_segment_labeled?(MoneyBucketsHelper::SEGMENT_LABEL_MIN_SHARE - 0.01),
+           "anything narrower than the threshold stays color-only"
   end
 
   test "the strip's tooltip text carries the four labeled amounts" do

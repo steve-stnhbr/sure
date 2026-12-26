@@ -17,8 +17,16 @@
 <% end %>
 <% else %>
 <%# Desktop: the strip's popover fetches this URL into its frame on first
-    open only, so a dashboard page never pays for the breakdown. %>
+    open only, so a dashboard page never pays for the breakdown.
+    DS::Popover's panel wrapper only adds its own py-1, so the frame's
+    interior supplies the horizontal breathing, the same convention the
+    tag and category dropdown frames follow with their own p-1.5 rows. The
+    breakdown partial stays frame-agnostic: the mobile sheet flavour
+    relies on the DS::Sheet body's own px-4, so the wrap lives here and
+    never double-pads the sheet. %>
 <%= turbo_frame_tag "money_bucket_popover" do %>
-  <%= render "money_buckets/breakdown", bucket: @bucket %>
+  <div class="p-4">
+    <%= render "money_buckets/breakdown", bucket: @bucket %>
+  </div>
 <% end %>
 <% end %>

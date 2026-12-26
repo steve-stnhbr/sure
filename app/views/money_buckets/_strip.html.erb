@@ -3,13 +3,15 @@
     app's own breakpoint gating). The strip only READS the shared bucket
     cache -- it never triggers the computation, so the layout adds no bucket
     queries to any page.
-    The strip carries no numbers itself: the buckets are one segmented bar
-    whose total width is the family's available money, scheduled and
-    being_saved drawn as their share and the free_to_use remainder as the
-    prominent fill. The labeled figures stay where the strip's popover keeps
-    them, lazily fetched as GET /money_buckets (DS::Popover frame_src +
-    turbo-frame, the same pattern as the tag dropdown). A fresh family sees a
-    neutral empty track until the popover or the mobile sheet warms the cache. %>
+    The strip is one taller segmented bar whose total width is the family's
+    available money, scheduled and being_saved drawn as their share and the
+    free_to_use remainder as the prominent fill. The wide segments carry
+    their own small in-bar amounts, so the bar reads numbers at a glance;
+    segments too narrow for a label stay color-only, and the full labeled
+    breakdown lives in the strip's popover, lazily fetched as GET
+    /money_buckets (DS::Popover frame_src + turbo-frame, the same pattern as
+    the tag dropdown). A fresh family sees a neutral empty track, no
+    figures, until the popover or the mobile sheet warms the cache. %>
 <% bucket = read_money_bucket %>
 
 <div class="mb-3">
@@ -35,26 +37,38 @@
       <% if bucket.nil? %>
         <%# The strip only ever reads the cache, which the popover or the
             mobile sheet's GET /money_buckets fills. Until one of them has
-            been opened, a single neutral track stands in for the numbers. %>
-        <div class="h-2 rounded-full bg-surface-inset"></div>
+            been opened, a single neutral track -- the same height as the
+            warmed bar, so the strip never jumps -- stands in for the
+            numbers, carrying no figures on its own. %>
+        <div class="h-5 rounded-full bg-surface-inset"></div>
       <% else %>
         <% shares = money_bucket_segment_shares(bucket) %>
 
         <%# The bar itself is privacy-sensitive: its segment widths encode
-            the family's money, and its title tooltip carries the amounts.
-            A title is invisible to the blur filter, so the privacy mode
-            controller stashes it on activation (the head-level guard in
+            the family's money and its in-bar figures carry the amounts, so
+            the privacy-mode blur covers them with everything else. A title
+            is invisible to the blur filter, so the privacy mode controller
+            stashes it on activation (the head-level guard in
             _privacy_mode_check.html.erb covers the first-paint window the
             controller's script has not yet reached). %>
         <%= tag.div(
-              class: "flex h-2 gap-px rounded-full overflow-hidden bg-surface-inset privacy-sensitive",
+              class: "flex h-5 gap-px rounded-full overflow-hidden bg-surface-inset privacy-sensitive",
               title: money_bucket_strip_text(bucket)
             ) do %>
           <% MoneyBucketsHelper::SEGMENT_CLASSES.each do |key, class_name| %>
             <%# Zero buckets are skipped rather than drawn as zero-width slivers. %>
-            <% if shares[key].to_f.positive? %>
-              <div class="h-full rounded-full <%= class_name %>" style="width: <%= shares[key].round(2) %>%" data-testid="money-bucket-strip-<%= key %>"></div>
-            <% end %>
+            <% share = shares[key].to_f %>
+            <% next unless share.positive? %>
+            <div class="h-full rounded-full overflow-hidden flex items-center justify-center <%= class_name %>" style="width: <%= share.round(2) %>%" data-testid="money-bucket-strip-<%= key %>">
+              <%# At-a-glance amounts: small tabular figures inside segments wide
+                  enough to hold them. A segment below the share threshold is a
+                  sliver that stays color-only -- its figure would be squeezed
+                  past legible -- and the tooltip, the popover and the mobile
+                  sheet carry it instead. %>
+              <% if money_bucket_segment_labeled?(share) %>
+                <span class="truncate px-0.5 text-[10px] font-medium tabular-nums <%= MoneyBucketsHelper::SEGMENT_LABEL_CLASSES[key] %>"><%= format_money(bucket.public_send(key), precision: 0) %></span>
+              <% end %>
+            </div>
           <% end %>
         <% end %>
       <% end %>
