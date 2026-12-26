@@ -217,6 +217,7 @@ nb:
       ended: Avsluttet
     suggested:
       title: Mulige nye regninger
+      detected: "Dettektert automatisk"
       seen_count:
         one: sett én gang
         other: sett %{count} ganger

@@ -208,6 +208,7 @@ es:
       ended: Descartado
     suggested:
       title: Posibles recibos nuevos
+      detected: "Detectado automáticamente"
       seen_count:
         one: visto una vez
         other: visto %{count} veces

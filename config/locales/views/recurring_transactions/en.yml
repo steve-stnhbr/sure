@@ -230,6 +230,7 @@ en:
       ended: Dismissed
     suggested:
       title: Possible new bills
+      detected: Detected automatically
       seen_count:
         one: "seen once"
         other: "seen %{count} times"

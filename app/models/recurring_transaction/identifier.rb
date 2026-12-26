@@ -23,6 +23,39 @@ class RecurringTransaction
     # worth offering as a bill or income starting point.
     MINIMUM_CANDIDATE_AMOUNT = 1
 
+    # How far back the detector reads. Three months had shown every monthly
+    # bill a family carries, but a quarterly series counts once inside it and
+    # an annual one not at all: neither could ever be detected. A year and a
+    # month holds four quarterly observations and two annual ones, and lets a
+    # dropped month inside a monthly cadence still read as recurring.
+    DETECTION_LOOKBACK_MONTHS = 13
+
+    # Inter-occurrence day gaps, mapped to cadences: the core band spans
+    # the posting drift around a nominal period, the skip bound is how far
+    # a gap may stretch between observed occurrences -- a wholly missed
+    # month still reads as monthly, but a series dead for a whole cycle does
+    # not -- and a claim needs at least one gap inside the core band to count
+    # as the cadence at all. The periods are far enough apart that a
+    # quarterly run can never read as monthly, and a gap outside every band
+    # means "not recurring enough to schedule".
+    CADENCE_BANDS = {
+      weekly:    [ 6..8,     15 ],
+      biweekly:  [ 13..15,   29 ],
+      monthly:   [ 27..34,   62 ],
+      quarterly: [ 80..100, 184 ],
+      annual:    [ 350..382, nil ]
+    }.freeze
+
+    # A 13-month lookback can never hold three annual charges, so the annual
+    # cadence is the one exception to the occurrence floor detection asks.
+    ANNUAL_MIN_OCCURRENCES = 2
+
+    # How recent the last observed charge may be, by cadence, for a pattern
+    # to count as live: a bill that already missed two of its own cycles is
+    # one the user cancelled, not one detection should re-propose. The
+    # monthly bound is the historical gate.
+    LIVE_WITHIN_DAYS = { weekly: 14, biweekly: 21, monthly: 45, quarterly: 100, annual: 370 }.freeze
+
     # Accounts whose activity is never a bill or an income source. Brokerage and
     # retirement feeds deliver dividends, reinvestments and payroll
     # contributions as plain Transaction rows rather than Trades, on a fixed
@@ -137,6 +170,14 @@ class RecurringTransaction
           next
         end
 
+        # A cluster beyond every claim's tolerance but landing on the only
+        # claimable series' day, right after that series' own stop, at the
+        # same cadence, is the same obligation at a new price: the rise is
+        # absorbed rather than proposed as a sibling series. A second tier
+        # someone genuinely pays survives, its dates interleaving this
+        # cluster's instead of following it.
+        next if absorb_price_change(candidates, pattern)
+
         begin
           created = create_suggested_series(pattern, scoped: candidates.any?)
           claimed_series_ids << created.id
@@ -210,12 +251,12 @@ class RecurringTransaction
         [ identifier, recurring.currency, recurring.account_id, recurring.destination_account_id ]
       end
 
-      # Shared pattern collection: groups three months of non-transfer
+      # Shared pattern collection: groups the detection window's non-transfer
       # entries by identity, clusters amounts within tolerance, and keeps
-      # clusters that recur on a consistent day. The caller decides how many
-      # occurrences constitute a pattern.
+      # clusters that recur on a recognizable cadence. The caller decides how
+      # many occurrences constitute a pattern.
       def collect_patterns(min_occurrences:)
-        three_months_ago = 3.months.ago.to_date
+        lookback_date = DETECTION_LOOKBACK_MONTHS.months.ago.to_date
 
         # Skip transfer-kind transactions: they're one half of a Transfer pair, so grouping them
         # under their single account would produce incoherent recurring "patterns" that don't
@@ -226,7 +267,7 @@ class RecurringTransaction
           .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
           .where(entryable_type: "Transaction")
           .where("accounts.accountable_type IS NULL OR accounts.accountable_type NOT IN (?)", NON_BILLABLE_ACCOUNTABLE_TYPES)
-          .where("entries.date >= ?", three_months_ago)
+          .where("entries.date >= ?", lookback_date)
           .where.not("transactions.kind": Transaction::TRANSFER_KINDS)
           .includes(:entryable)
           .to_a
@@ -247,16 +288,20 @@ class RecurringTransaction
 
         grouped_transactions.each do |(identifier, currency, account_id), entries|
           cluster_by_amount(entries).each do |cluster|
-            next if cluster.size < min_occurrences
+            cadence = classify_cadence(cluster)
+            next if cadence.nil?
 
-            # Check if the last occurrence was within the last 45 days
+            minimum = cadence == :annual ? ANNUAL_MIN_OCCURRENCES : min_occurrences
+            next if cluster.size < minimum
+
+            # A cadence's own liveness: the last charge must have been recent
+            # enough that the series is still alive, not one the user
+            # cancelled a cycle or two ago.
             last_occurrence = cluster.max_by(&:date)
-            next if last_occurrence.date < 45.days.ago.to_date
+            next if last_occurrence.date < LIVE_WITHIN_DAYS.fetch(cadence).days.ago.to_date
 
-            # Check if transactions occur on similar days (within 5 days of each other)
+            first_occurrence = cluster.min_by(&:date)
             days_of_month = cluster.map { |e| e.date.day }.sort
-            next unless days_cluster_together?(days_of_month)
-
             amounts = cluster.map(&:amount)
             identifier_type, identifier_value = identifier
 
@@ -271,9 +316,16 @@ class RecurringTransaction
               account_id: account_id,
               expected_day_of_month: calculate_expected_day(days_of_month),
               last_occurrence_date: last_occurrence.date,
+              first_occurrence_date: first_occurrence.date,
               occurrence_count: cluster.size,
+              cadence: cadence,
+              month_of_year: last_occurrence.date.month,
               entries: cluster
             }
+
+            # A weekly or biweekly cadence lives on its weekday; the day of
+            # month column only carries it for display.
+            pattern[:weekday] = last_occurrence.date.wday if %i[weekly biweekly].include?(cadence)
 
             if identifier_type == :merchant
               pattern[:merchant_id] = identifier_value
@@ -466,7 +518,7 @@ class RecurringTransaction
         )
         income = pattern[:amount].negative?
 
-        family.recurring_transactions.create!(
+        series = family.recurring_transactions.new(
           identity_conditions(pattern, scoped: scoped).merge(
             amount: pattern[:amount],
             expected_amount_min: pattern[:expected_amount_min],
@@ -481,9 +533,94 @@ class RecurringTransaction
             category_id: income ? nil : classification.category_id,
             autopay: income ? false : classification.autopay,
             manual: false,
-        matcher_hints: pattern[:name] ? { "detected_name" => pattern[:name] } : {}
+            matcher_hints: pattern[:name] ? { "detected_name" => pattern[:name] } : {}
           )
         )
+
+        apply_detected_schedule(series, pattern)
+        series.save!
+        series
+      end
+
+      # Detection writes the cadence it observed into rules when it is not
+      # the implicit monthly shape, so a weekly lawn charge, a quarterly
+      # contract and an annual renewal schedule the way the user would have
+      # typed them. FrequencyPreset owns each rule shape and its anchor needs,
+      # and next_expected_date follows the series' new cadence.
+      def apply_detected_schedule(series, pattern)
+        case pattern[:cadence]
+        when :monthly then return
+        when :weekly    then FrequencyPreset.apply(series, preset: "weekly",    weekday: pattern[:weekday])
+        when :biweekly  then FrequencyPreset.apply(series, preset: "biweekly",  weekday: pattern[:weekday])
+        when :quarterly then FrequencyPreset.apply(series, preset: "quarterly", day_of_month: series.expected_day_of_month)
+        when :annual    then FrequencyPreset.apply(series, preset: "annual",
+                            day_of_month: series.expected_day_of_month, month_of_year: pattern[:month_of_year])
+        end
+
+        series.next_expected_date = series.schedule.first_occurrence_after(pattern[:last_occurrence_date])
+      end
+
+      # Stable small variation stays one amount cluster; a CLEAR price change
+      # beyond that used to fork a second series per price step. Detection's
+      # version of a price rise instead claims the single claimable series
+      # left on the identity: same cadence, same day of the month, with the
+      # first new-price charge arrived shortly after the series' own last one.
+      # A genuinely parallel tier stays a series of its own -- its dates
+      # interleave this cluster's instead of following them -- and a series
+      # dead for cycles before the new price started is a restart the user
+      # has to deliberate about, not a rise to fold in. The guards below are
+      # what keep each of those alive.
+      def absorb_price_change(candidates, pattern)
+        claimable = candidates.reject { |series| series.manual? || series.ended? || series.reference_only? }
+        return false unless claimable.size == 1
+
+        series = claimable.first
+        # A rise keeps the series' kind: an inflow cluster never folds into
+        # an outflow and reverse, whatever else about the dates may line up.
+        return false unless series.amount.negative? == pattern[:amount].negative?
+        return false unless cadence_matches?(series, pattern[:cadence])
+        return false unless pattern[:first_occurrence_date] > series.last_occurrence_date
+        return false if (pattern[:first_occurrence_date] - series.last_occurrence_date).to_i > absorb_price_gap_days(pattern[:cadence])
+        return false unless Schedule.circular_day_distance(series.expected_day_of_month, pattern[:expected_day_of_month]) <= Schedule::DAY_MATCH_TOLERANCE
+
+        update_claimed_series(series, pattern)
+        # An accepted series earns the price-change record feeding its
+        # intelligence; a suggestion just takes the newest price as its
+        # current one, the price recorder skipping suggestions by design.
+        unless series.suggested?
+          RecurringPriceChange.create!(
+            recurring_transaction: series,
+            effective_on: pattern[:first_occurrence_date],
+            previous_amount: series.amount,
+            new_amount: pattern[:amount],
+            currency: series.currency,
+            source: :detected,
+            entry: pattern[:entries].first
+          )
+        end
+        series.update!(amount: pattern[:amount])
+        true
+      end
+
+      # How long after the series' last own charge a new-price cluster may
+      # still be the same series going up: roughly two charged cycles, since
+      # a rise lands on the next billing day, not months after everything
+      # else moved on.
+      def absorb_price_gap_days(cadence)
+        { weekly: 18, biweekly: 35, monthly: 76, quarterly: 228, annual: 400 }.fetch(cadence, 0)
+      end
+
+      # A series' own cadence, read through its rules: FrequencyPreset knows
+      # both the names and the shapes, so it stays the single source of truth.
+      # Series on shapes detection never writes (once, every N periods, two
+      # day rules) or that the user typed themselves always decline.
+      def cadence_matches?(series, cadence)
+        series_cadence = {
+          "monthly" => :monthly, "weekly" => :weekly, "biweekly" => :biweekly,
+          "quarterly" => :quarterly, "annual" => :annual
+        }.fetch(FrequencyPreset.detect(series).key, :none)
+
+        series_cadence == cadence
       end
 
       # A second series for an already-taken identity is distinguished by
@@ -547,6 +684,32 @@ class RecurringTransaction
         else
           entry.name == recurring.matcher_name
         end
+      end
+
+      # An amount cluster's cadence: the dates vote band by band. At least ONE
+      # gap between occurrences must sit inside a cadence's core band (the
+      # posting drift around a nominal period), no gap may outstretch the
+      # cadence's skip bound -- a wholly missed occurrence still reads as its
+      # own cadence, but something that ran dead for cycles does not -- and a
+      # shape check votes second: week-anchored cadences share a weekday,
+      # month-anchored ones a day of the month, both on the circular calendar.
+      # nil means the dates fit no schedule worth proposing.
+      def classify_cadence(cluster)
+        dates = cluster.map(&:date).sort
+        gaps = dates.each_cons(2).map { |a, b| (b - a).to_i }
+        return nil if gaps.empty?
+
+        CADENCE_BANDS.each do |cadence, (core, skip_bound)|
+          next unless gaps.any? { |gap| core.cover?(gap) }
+          next unless skip_bound.nil? || gaps.all? { |gap| gap <= skip_bound }
+
+          next if %i[weekly biweekly].include?(cadence) && dates.map(&:wday).uniq.size > 1
+          next if %i[monthly quarterly annual].include?(cadence) && !days_cluster_together?(dates.map(&:day))
+
+          return cadence
+        end
+
+        nil
       end
 
       # A recurring charge lands on the SAME day each month: every occurrence

@@ -230,6 +230,7 @@ zh-TW:
       ended: 已忽略
     suggested:
       title: 可能的新帳單
+      detected: 自動檢測
       seen_count:
         one: 出現過 1 次
         other: 出現過 %{count} 次

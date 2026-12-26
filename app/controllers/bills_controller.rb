@@ -389,6 +389,19 @@ class BillsController < ApplicationController
     # The rollup counts the list it shows, after the filters, not the whole
     # family's subscriptions.
     def load_subscriptions
+      # Detection proposes, the user disposes. A subscription-shaped suggestion
+      # gets the same review strip the bills overview shows, so acceptance is
+      # never a detour through another page -- and until it is accepted here it
+      # stops being a real subscription: it stays out of the list, the rollup
+      # and every bucket money the bills surfaces count with.
+      @suggested_subscriptions = Current.family.recurring_transactions
+                                           .accessible_by(Current.user)
+                                           .suggested
+                                           .where(bill_type: "subscription")
+                                           .includes(:recurrence_rules, merchant: { logo_attachment: :blob })
+                                           .order(next_expected_date: :asc)
+                                           .to_a
+
       scope = Current.family.recurring_transactions
                      .accessible_by(Current.user)
                      .where(bill_type: "subscription")
@@ -406,7 +419,7 @@ class BillsController < ApplicationController
       if status.presence_in(LIFECYCLE_FILTERS)
         scope = scope.where(status: LIFECYCLE_STATUSES.fetch(status))
       else
-        scope = scope.where.not(status: :ended)
+        scope = scope.where.not(status: %i[ended suggested])
       end
 
       @subscriptions = case params.dig(:q, :sort)

@@ -230,6 +230,7 @@ zh-CN:
       ended: 已忽略
     suggested:
       title: 可能的新账单
+      detected: 自动检测
       seen_count:
         one: "出现过 1 次"
         other: "出现过 %{count} 次"

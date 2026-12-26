@@ -5,6 +5,14 @@
       requires a synthesis anyone could have done themselves. %>
   <%= render "bills/subscriptions_advisory_strip", advisory: @subscription_advisory %>
 
+  <%# Detection's queue for this segment: a subscription the recognizer found is
+      always a proposal until someone accepts it right here. The partial is the
+      bills overview's own suggestion queue, so accepting runs the same confirm
+      flow as everywhere else -- and nothing countable has moved by accepting. %>
+  <% if @suggested_subscriptions.any? %>
+    <%= render "recurring_transactions/suggested_series", suggested: @suggested_subscriptions %>
+  <% end %>
+
   <% if @subscriptions.any? %>
     <%# The segment's own rollup, in the card shape the rest of the app uses.
         Same figures All bills shows when its subscription filter is on, so

@@ -216,6 +216,7 @@ fr:
         one: vue une fois
         other: vue %{count} fois
       title: Nouvelles factures possibles
+      detected: "Détecté automatiquement"
     suggested_income:
       confirm: Ajouter le revenu
       dismiss: Ce n'est pas un revenu

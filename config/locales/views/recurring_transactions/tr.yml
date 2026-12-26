@@ -195,6 +195,7 @@ tr:
     confirm_delete_income: '%{name} gelir olarak kaldırılsın mı? İşlemleriniz olduğu gibi kalır. Bu yalnızca geliri ve zamanlamasını kaldırır.'
     suggested:
       title: Olası yeni faturalar
+      detected: "Otomatik olarak tespit edildi"
       seen_count:
         one: bir kez görüldü
         other: '%{count} kez görüldü'

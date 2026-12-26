@@ -224,6 +224,7 @@ pt-BR:
       ended: Descartada
     suggested:
       title: Possíveis novas contas a pagar
+      detected: "Detectado automaticamente"
       seen_count:
         one: vista %{count} vez
         other: vista %{count} vezes
