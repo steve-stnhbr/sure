@@ -14,6 +14,7 @@ nl:
     classifier_rules:
       category_classifier: "Categorieclassificatie"
       merchant_matcher: "Handelaarherkenning"
+      auto_categorizer: "AI-categorisering"
     rule:
       edit: "Bewerken"
       re_apply_rule: "Regel opnieuw toepassen"

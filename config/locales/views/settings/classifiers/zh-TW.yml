@@ -23,6 +23,12 @@ zh-TW:
         skip_self_labels_hint: 「確認」是指您更改或鎖定了它。錯誤的猜測不會被餵回去而被強化；放置達到該天數仍未更動的猜測，視為已被接受。
       add_rule:
         success: 已將 %{name} 規則加入您規則清單的最上方。
+      auto_categorizer:
+        rule: "使用 AI 分類"
+        rule_hint: "對應的規則，隨這個設定在規則頁一同開關。它在每次同步後分類比對器和貝氏留下的未分類交易，絕不改動已設定或已鎖定的分類。當供應商回傳校準信心（Jev）時，信心門檻會保留不確定的回答。"
+        needs_provider: "AI 分類需要先設定供應商："
+        provider_settings: "供應商設定"
+      needs_provider: "AI 分類需要先設定分類供應商。"
       classifier:
         apply: 套用
         lock_results: 鎖定分類器所設定的分類
@@ -126,6 +132,8 @@ zh-TW:
         description: 貝氏分類分類器會從您已分類的交易中學習，並在任何 AI 供應商之前將新交易分類。這些設定的更改會從下一次分類執行開始生效；已分類的交易會保留其分類。
         matcher: 比對器
         matcher_description: 從近似重複的交易填入缺少的商家，作為「商家比對器」規則（每次同步後）以及在點選「執行」時運作。它會更改所儲存的商家。
+        auto_categorizer: "AI 分類"
+        auto_categorizer_description: "在每次同步時，使用已設定的供應商補上比對器和貝氏未處理的分類。"
         matcher_tuning: 商家比對器調校
         merchant: 商家調校
         run: 執行

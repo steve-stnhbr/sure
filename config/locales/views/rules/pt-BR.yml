@@ -14,6 +14,7 @@ pt-BR:
     classifier_rules:
       category_classifier: Classificador de categorias
       merchant_matcher: Identificador de estabelecimentos
+      auto_categorizer: "Categorização com IA"
     filters:
       search_label: Buscar regras
       search_placeholder: Buscar por nome, condições e ações

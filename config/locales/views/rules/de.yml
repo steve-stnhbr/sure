@@ -17,6 +17,7 @@ de:
     classifier_rules:
       category_classifier: Kategorie-Zuordnung (Bayes)
       merchant_matcher: Händlererkennung
+      auto_categorizer: "KI-Kategorisierung"
     actions:
       to_label: auf
       value_placeholder: Wert eingeben

@@ -19,6 +19,7 @@ zh-CN:
     classifier_rules:
       category_classifier: 交易分类器
       merchant_matcher: 商户匹配器
+      auto_categorizer: "AI 分类"
     filters:
       search_label: 搜索规则
       search_placeholder: 搜索名称、条件和操作

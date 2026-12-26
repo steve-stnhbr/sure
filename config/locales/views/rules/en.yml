@@ -14,6 +14,7 @@ en:
     classifier_rules:
       category_classifier: Category classifier
       merchant_matcher: Merchant matcher
+      auto_categorizer: "AI categorizer"
     filters:
       search_label: Search rules
       search_placeholder: Search name, conditions and actions

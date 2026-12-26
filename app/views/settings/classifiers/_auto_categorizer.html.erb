@@ -1,0 +1,18 @@
+<%# locals: (active:, available:) %>
+<%# The AI categorizer's rule: the third classifier switch, after the matcher
+    and Bayes. Its behavior lives with the provider (Settings → Hosting) and
+    the family's confidence threshold, which only a decision model with
+    calibrated confidence (Jev) reads -- so this section has no settings of
+    its own, only the switch and, without a provider, the pointer to where
+    one is configured. %>
+<div class="space-y-4">
+  <% if available %>
+    <%= render "settings/classifiers/rule_toggle", action_type: "auto_categorize", active: active,
+          label: t(".rule"), hint: t(".rule_hint") %>
+  <% else %>
+    <p class="text-sm text-secondary">
+      <%= t(".needs_provider") %>
+      <%= link_to t(".provider_settings"), settings_hosting_path, class: "text-primary underline" %>
+    </p>
+  <% end %>
+</div>

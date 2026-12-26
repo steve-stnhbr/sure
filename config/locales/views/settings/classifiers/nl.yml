@@ -23,6 +23,12 @@ nl:
         skip_self_labels_hint: "Bevestigd betekent dat u hem hebt gewijzigd of vergrendeld. Een verkeerde gissing wordt niet teruggevoerd en versterkt; een die zo lang ongemoeid blijft, telt als geaccepteerd."
       add_rule:
         success: "De regel %{name} is bovenaan uw regels toegevoegd."
+      auto_categorizer:
+        rule: "Categoriseren met AI"
+        rule_hint: "De bijbehorende regel, samen met deze instelling aan en uit op de pagina Regels. Hij categoriseert wat de matcher en Bayes open laten na elke synchronisatie, zonder ooit een ingestelde of vergrendelde categorie te wijzigen. Antwoordt de provider met gekalibreerde zekerheid (Jev), dan houdt de drempel onzekere antwoorden tegen."
+        needs_provider: "AI-categorisering heeft eerst een geconfigureerde provider nodig:"
+        provider_settings: "Providerinstellingen"
+      needs_provider: "AI-categorisering heeft eerst een geconfigureerde provider nodig."
       classifier:
         apply: "Toepassen"
         lock_results: "De categorieën die de classificator instelt vergrendelen"
@@ -124,6 +130,8 @@ nl:
         description: "De Bayes-categorieclassificator leert van uw gecategoriseerde transacties en categoriseert nieuwe vóór elke AI-provider. Wijzigingen in deze instellingen gaan in vanaf de volgende categorisatieronde; transacties die al gecategoriseerd zijn, behouden hun categorie."
         matcher: "Matcher"
         matcher_description: "Vult ontbrekende handelaren in vanuit bijna-duplicaten, als de regel Handelaar-matcher (na elke synchronisatie) en bij Uitvoeren. Het wijzigt de opgeslagen handelaren."
+        auto_categorizer: "AI-categorisering"
+        auto_categorizer_description: "Vult de categorieën die de matcher en Bayes open laten met de geconfigureerde provider, bij elke synchronisatie."
         matcher_tuning: "Afstemming handelaar-matcher"
         merchant: "Afstemming handelaar"
         run: "Uitvoeren"

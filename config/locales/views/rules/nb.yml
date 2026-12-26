@@ -171,6 +171,7 @@ nb:
     classifier_rules:
       category_classifier: "Kategoriklassifiserer"
       merchant_matcher: "Forhandlergjenkjenner"
+      auto_categorizer: "KI-kategorisering"
     filters:
       search_label: "Søk i regler"
       search_placeholder: "Søk i navn, betingelser og handlinger"

@@ -23,6 +23,12 @@ de:
         skip_self_labels_hint: Bestätigt heißt, dass du die Kategorie geändert oder gesperrt hast. Ein falscher Vorschlag wird so nicht wieder eingelernt und verstärkt; einer, der so lange unverändert bleibt, gilt als akzeptiert.
       add_rule:
         success: Die Regel „%{name}“ wurde oben in deine Regeln eingefügt.
+      auto_categorizer:
+        rule: "Kategorien mit KI zuordnen"
+        rule_hint: "Die zugehörige Regel, die sich mit dieser Einstellung in den Regeln ein- und ausschaltet. Sie kategorisiert nach jedem Sync, was Händlererkennung und Bayes offen gelassen haben, ohne jemals eine gesetzte oder gesperrte Kategorie zu ändern. Antwortet der Anbieter mit kalibrierter Konfidenz (Jev), sperrt der Konfidenz-Schwellenwert unsichere Antworten aus."
+        needs_provider: "Die KI-Kategorisierung braucht zuerst einen konfigurierten Anbieter:"
+        provider_settings: "Anbieter-Einstellungen"
+      needs_provider: "Für die KI-Kategorisierung muss zuerst ein Kategorisierungs-Anbieter eingerichtet sein."
       classifier:
         apply: Anwenden
         lock_results: Von Bayes gesetzte Kategorien sperren
@@ -126,6 +132,8 @@ de:
         description: Das Bayes-Verfahren lernt aus deinen kategorisierten Transaktionen und ordnet neuen eine Kategorie zu, bevor ein KI-Anbieter zum Zug kommt. Änderungen an diesen Einstellungen wirken ab dem nächsten Kategorisierungslauf; bereits kategorisierte Transaktionen behalten ihre Kategorien.
         matcher: Händlererkennung
         matcher_description: Ergänzt fehlende Händler aus fast gleichen Transaktionen, über die zugehörige Regel (nach jedem Sync) und über „Ausführen“. Dabei werden die gespeicherten Händler geändert.
+        auto_categorizer: "KI-Kategorisierung"
+        auto_categorizer_description: "Übernimmt die Kategorien verbleibend ungekennzeichneter Transaktionen mit dem konfigurierten Anbieter, nach Händlererkennung und Bayes, bei jedem Sync."
         matcher_tuning: Feinabstimmung Händlererkennung
         merchant: Feinabstimmung Händler
         run: Ausführen

@@ -23,6 +23,12 @@ zh-CN:
         skip_self_labels_hint: 已确认指您手动更改或锁定了它。错误的猜测不会被重新输入并强化；保持不变达到该天数的猜测将被视为已接受。
       add_rule:
         success: "%{name} 规则已添加到规则列表顶部。"
+      auto_categorizer:
+        rule: "使用 AI 分类"
+        rule_hint: "对应的规则，随此设置在规则页一同开关。它在每次同步后分类匹配器和贝叶斯遗留的未分类交易，绝不改动已设置或已锁定的分类。当服务商返回校准置信度（Jev）时，置信度阈值会保留不确定的回答。"
+        needs_provider: "AI 分类需要先配置服务商："
+        provider_settings: "服务商设置"
+      needs_provider: "AI 分类需要先配置分类服务商。"
       classifier:
         apply: 应用
         lock_results: 锁定分类器设置的分类
@@ -126,6 +132,8 @@ zh-CN:
         description: 贝叶斯分类分类器会从您已分类的交易中学习，并在任何 AI 提供商处理之前对新交易进行分类。对这些设置的更改将在下次分类运行时生效；已分类的交易将保留其分类。
         matcher: 匹配器
         matcher_description: 通过近似重复项补全缺失的商户，作为商户匹配器规则（在每次同步后）运行，也可在点击“运行”时执行。它会更改所存储的商户。
+        auto_categorizer: "AI 分类"
+        auto_categorizer_description: "在每次同步时，用已配置的服务商补全匹配器和贝叶斯未处理的分类。"
         matcher_tuning: 商户匹配器调优
         merchant: 商户调优
         run: 运行

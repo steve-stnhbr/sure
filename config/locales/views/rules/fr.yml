@@ -59,6 +59,7 @@ fr:
     classifier_rules:
       category_classifier: Classifieur de catégories
       merchant_matcher: Rapprochement des marchands
+      auto_categorizer: "Catégorisation IA"
     clear_ai_cache:
       button: Réinitialiser le cache IA
       confirm_body: Êtes-vous sûr de vouloir réinitialiser le cache IA ? Cela permettra

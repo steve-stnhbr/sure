@@ -23,6 +23,12 @@ es:
         skip_self_labels_hint: Confirmada significa que la has cambiado o bloqueado. Una suposición errónea no se realimenta ni se refuerza; si se deja tanto tiempo sin tocar, cuenta como aceptada.
       add_rule:
         success: La regla %{name} se ha añadido al principio de tus reglas.
+      auto_categorizer:
+        rule: "Categorizar con IA"
+        rule_hint: "La regla correspondiente, que se activa y desactiva con este ajuste en las reglas. Categoriza lo que el emparejador y Bayes dejan abierto tras cada sincronización, sin cambiar nunca una categoría ya asignada o bloqueada. Cuando el proveedor responde con confianza calibrada (Jev), el umbral retiene las respuestas inseguras."
+        needs_provider: "La categorización con IA necesita primero un proveedor configurado:"
+        provider_settings: "Ajustes del proveedor"
+      needs_provider: "La categorización con IA necesita primero un proveedor configurado."
       classifier:
         apply: Aplicar
         lock_results: Bloquear las categorías que asigna el clasificador
@@ -124,6 +130,8 @@ es:
         description: El clasificador bayesiano de categorías aprende de tus transacciones categorizadas y categoriza las nuevas antes que cualquier proveedor de IA. Los cambios en estos ajustes se aplican a partir de la próxima categorización; las transacciones ya categorizadas conservan su categoría.
         matcher: Emparejador
         matcher_description: Rellena los comercios que faltan a partir de casi duplicados, como la regla Emparejador de comercios (tras cada sincronización) y al pulsar Ejecutar. Cambia los comercios guardados.
+        auto_categorizer: "Categorización con IA"
+        auto_categorizer_description: "Asigna con el proveedor configurado las categorías que el emparejador y Bayes dejan abiertas, en cada sincronización."
         matcher_tuning: Ajuste del emparejador de comercios
         merchant: Ajuste de comercios
         run: Ejecutar

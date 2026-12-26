@@ -103,12 +103,76 @@ class Settings::ClassifiersControllerTest < ActionDispatch::IntegrationTest
     assert_select "dialog", text: /#{Regexp.escape(title)}/, count: 0
   end
 
-  test "a rule's switch only knows the matcher and Bayes" do
+  test "a rule's switch refuses an unknown action type" do
     sign_in @admin
+
+    patch rule_settings_classifier_path, params: { action_type: "set_transaction_category", active: "1" }
+
+    assert_response :bad_request
+  end
+
+  test "the AI categorizer's switch works like the others once its rule exists" do
+    sign_in @admin
+    @family.add_classifier_rule!("auto_categorize")
+    rule = @family.classifier_rules("auto_categorize").sole
+
+    patch rule_settings_classifier_path, params: { action_type: "auto_categorize", active: "0" }
+
+    assert_redirected_to settings_classifier_path
+    assert_not rule.reload.active?
+    patch rule_settings_classifier_path, params: { action_type: "auto_categorize", active: "1" }
+    assert rule.reload.active?
+  end
+
+  test "without a provider, the AI categorizer's switch and add-rule refuse rather than add" do
+    sign_in @admin
+    use_no_ai
 
     patch rule_settings_classifier_path, params: { action_type: "auto_categorize", active: "1" }
 
-    assert_response :bad_request
+    assert_redirected_to settings_classifier_path
+    assert_match I18n.t("settings.classifiers.needs_provider"), flash[:alert]
+    assert_no_difference -> { @family.rules.count } do
+      post add_rule_settings_classifier_path, params: { action_type: "auto_categorize" }
+    end
+    assert_redirected_to settings_classifier_path
+    assert_match I18n.t("settings.classifiers.needs_provider"), flash[:alert]
+  end
+
+  test "with a provider, the AI categorizer's switch offers its rule, which lands below Bayes" do
+    sign_in @admin
+    use_ai_routes
+    # The fixture family predates the seeding; give it the seeded order first.
+    @family.classifier_rules("bayes_categorize").destroy_all
+    @family.classifier_rules("fill_similar_merchants").destroy_all
+    @family.add_classifier_rule!("bayes_categorize")
+    @family.add_classifier_rule!("fill_similar_merchants")
+
+    patch rule_settings_classifier_path, params: { action_type: "auto_categorize", active: "1" }
+
+    assert_redirected_to settings_classifier_path(add_rule: "auto_categorize")
+
+    assert_difference -> { @family.rules.count }, 1 do
+      post add_rule_settings_classifier_path, params: { action_type: "auto_categorize" }
+    end
+
+    rule = @family.classifier_rules("auto_categorize").sole
+    assert rule.active?
+    bayes = @family.classifier_rules("bayes_categorize").sole
+    matcher = @family.classifier_rules("fill_similar_merchants").sole
+    assert_operator rule.position, :>, bayes.position
+    assert_operator bayes.position, :>, matcher.position
+  end
+
+  test "the classifier page shows the AI section, with a provider pointer while none is configured" do
+    sign_in @admin
+    use_no_ai
+
+    get settings_classifier_path
+
+    assert_response :success
+    assert_select "p", text: /#{Regexp.escape(I18n.t("settings.classifiers.auto_categorizer.needs_provider"))}/
+    assert_select "a", text: I18n.t("settings.classifiers.auto_categorizer.provider_settings")
   end
 
   test "run and clear locks queue their jobs" do
