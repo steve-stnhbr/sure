@@ -189,6 +189,11 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
   end
 
   test "alias step accepts retries and annotated tags, advances forward, refuses unrelated commits" do
+    # The ancestor decision needs history: the merge job checks out in full,
+    # not the default depth-1 clone that would make every tag look unrelated.
+    checkout = workflow.fetch("jobs").fetch("merge").fetch("steps").find { |step| step["uses"]&.start_with?("actions/checkout") }
+    assert_equal 0, checkout.fetch("with").fetch("fetch-depth")
+
     with_repo do |dir|
       remote = File.join(dir, "remote.git")
       git!(dir, "init", "--bare", remote)
