@@ -177,7 +177,14 @@ class AccountsTest < ApplicationSystemTestCase
 
     def assert_account_created(accountable_type, &block)
       click_link Accountable.from_type(accountable_type).singular_display_name
-      click_link "Enter account balance" if accountable_type.in?(%w[Depository Investment Crypto Loan CreditCard])
+      # The post-selection panel repopulates via a Turbo stream from the
+      # family broadcast; the balance link can land a beat late under load.
+      # Wait for it explicitly (like open_account_edit_dialog) instead of
+      # racing the first click_link.
+      if accountable_type.in?(%w[Depository Investment Crypto Loan CreditCard])
+        assert_link "Enter account balance"
+        click_link "Enter account balance"
+      end
 
       account_name = "[system test] #{accountable_type} Account"
       institution_name = "[system test] Institution"
