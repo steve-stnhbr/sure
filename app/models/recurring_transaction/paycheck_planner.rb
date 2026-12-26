@@ -4,7 +4,8 @@ class RecurringTransaction
   # reports what is due inside it, what it holds for a later bill that outgrows
   # its own paycheck, and what is safe once both are taken out.
   #
-  # Only manually declared income defines paydays; detected inflows never do.
+  # Only confirmed income defines paydays -- declared by hand, or a detection
+  # the user accepted; unconfirmed suggestions never do.
   class PaycheckPlanner
     # `remaining_total` is the whole obligation this share is a slice of,
     # pre-converted to the family currency so no view has to convert money.
@@ -123,14 +124,17 @@ class RecurringTransaction
     end
 
     private
-      # Declared income only. Sign alone proves nothing: a recurring one-cent
-      # balance transfer is income by sign and a payday by nothing.
+      # Confirmed income only. A suggestion the user accepted is as much a
+      # declared payday as one entered by hand, so detection-born income
+      # defines periods too; a still-unconfirmed suggestion never does. Sign
+      # alone proves nothing: a recurring one-cent balance transfer is income
+      # by sign and a payday by nothing.
       def upcoming_income_occurrences
         @upcoming_income_occurrences ||=
           family.recurring_occurrences
                 .open_status
                 .joins(:recurring_transaction)
-                .where(recurring_transactions: { status: :active, bill_type: :income, manual: true })
+                .where(recurring_transactions: { status: :active, bill_type: :income })
                 .merge(RecurringTransaction.accessible_by(user))
                 .where("recurring_occurrences.due_on >= ?", Date.current)
                 .includes(:recurring_transaction)

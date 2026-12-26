@@ -73,6 +73,7 @@ zh-CN:
         one: "1 笔付款"
         other: "%{count} 笔付款"
       notes: 备注
+      bank_texts: "付款附言"
       trial_chip: "试用期截止于 %{date}"
       renews_chip: "续订日期：%{date}"
       cancelled_chip: "已于 %{date} 取消"

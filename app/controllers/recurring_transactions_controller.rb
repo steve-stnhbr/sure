@@ -193,6 +193,13 @@ class RecurringTransactionsController < ApplicationController
     apply_editable_identity
     apply_frequency_preset
 
+    # A bill type the user set themselves is a declaration: detection's
+    # suggestion refresh (Identifier#refresh_detected_typing) heals unconfirmed
+    # suggestions but never re-types one the user has spoken on.
+    if @recurring_transaction.will_save_change_to_bill_type?
+      @recurring_transaction.matcher_hints = @recurring_transaction.matcher_hints.to_h.merge("bill_type_pinned" => true)
+    end
+
     if @recurring_transaction.typed_installment? && @recurring_transaction.end_after_count.present?
       @recurring_transaction.end_mode = "after_count"
       @recurring_transaction.anchor_date ||= @recurring_transaction.last_occurrence_date

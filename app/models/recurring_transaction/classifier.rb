@@ -2,8 +2,10 @@ class RecurringTransaction
   # Rule-based first guess at what a detected charge is: a subscription (a
   # service auto-charging a card on file) or a bill (an obligation you push
   # money at). Transparent by design -- keyword lists and three heuristics, no
-  # scoring -- and only a default, since Kind stays user-editable and detection
-  # never reclassifies after creation.
+  # scoring -- and only a default: Kind stays user-editable, and detection
+  # retypes only its own unconfirmed suggestions
+  # (Identifier#refresh_detected_typing) -- a confirmed series or a type the
+  # user set themselves is never reclassified.
   #
   # Category is inherited from the most common one across the cluster's
   # entries.

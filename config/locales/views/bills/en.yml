@@ -73,6 +73,7 @@ en:
         one: "1 payment"
         other: "%{count} payments"
       notes: Notes
+      bank_texts: "Remittance text"
       trial_chip: "Trial ends %{date}"
       renews_chip: "Renews %{date}"
       cancelled_chip: "Cancelled %{date}"

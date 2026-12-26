@@ -1222,7 +1222,8 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
       end
     end
 
-    def create_detected_series(account:, name:, amount:, day:, manual: false, category: nil, bill_type: "bill")
+    def create_detected_series(account:, name:, amount:, day:, manual: false, category: nil, bill_type: "bill",
+                               status: "active", matcher_hints: {})
       @family.recurring_transactions.create!(
         account: account,
         name: name,
@@ -1232,10 +1233,11 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
         last_occurrence_date: 2.months.ago.to_date,
         next_expected_date: 1.month.from_now.to_date,
         occurrence_count: 1,
-        status: "active",
+        status: status,
         bill_type: bill_type,
         category: category,
-        manual: manual
+        manual: manual,
+        matcher_hints: matcher_hints
       )
     end
 
@@ -1314,13 +1316,14 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
       end
     end
 
-    def create_entries_on(dates, account:, name:, amount:)
+    def create_entries_on(dates, account:, name:, amount:, notes: nil)
       dates.each do |date|
         account.entries.create!(
           date: date,
           amount: amount,
           currency: "USD",
           name: name,
+          notes: notes,
           entryable: Transaction.create!(category: categories(:food_and_drink))
         )
       end
@@ -1756,5 +1759,95 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
       end
 
       assert_empty @identifier.candidate_patterns(sign: :outflow, min_occurrences: 2)
+    end
+
+    # -- Aggregator-routed charges: the Verwendungszweck carries the identity ---
+    # Bank rows still carrying the rail's name -- every pre-extraction import's
+    # shape -- group and present as the payee their structured remittance
+    # names, without waiting for a provider re-sync to rewrite the rows.
+    test "a PayPal-routed subscription groups and names by the remittance payee" do
+      account = @family.accounts.first
+      create_entries_on(
+        [ Date.new(2026, 1, 10), Date.new(2026, 2, 10), Date.new(2026, 3, 10) ],
+        account: account, name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+        amount: 9.99, notes: "PP.4843.PP . SPOTIFY, Ihr Einkauf bei SPOTIFY"
+      )
+
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 3, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      series = @family.recurring_transactions.sole
+      assert series.suggested?
+      assert_equal "SPOTIFY", series.name
+      assert series.typed_subscription?
+    end
+
+    test "an aggregator name without a structured remittance presents the rail as before" do
+      account = @family.accounts.first
+      create_entries_on(
+        [ Date.new(2026, 1, 10), Date.new(2026, 2, 10), Date.new(2026, 3, 10) ],
+        account: account, name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+        amount: 9.99, notes: "Ihr Einkauf bei einem Fachhandel"
+      )
+
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 3, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      # Free POS text never names a payee: the rail stays the label, exactly
+      # as it was before the remittance was read.
+      assert_equal "PayPal (Europe) S.a.r.l. et Cie, S.C.A.", @family.recurring_transactions.sole.name
+    end
+
+    test "a rail-named detection suggestion heals into the payee name and current type" do
+      account = @family.accounts.first
+      stale = create_detected_series(
+        account: account, name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+        amount: 9.99, day: 10, status: "suggested", bill_type: "bill",
+        matcher_hints: { "detected_name" => "PayPal (Europe) S.a.r.l. et Cie, S.C.A." }
+      )
+      create_entries_on(
+        [ Date.new(2026, 1, 10), Date.new(2026, 2, 10), Date.new(2026, 3, 10) ],
+        account: account, name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+        amount: 9.99, notes: "PP.4843.PP . SPOTIFY, Ihr Einkauf bei SPOTIFY"
+      )
+
+      # The claim reaches the stale row through the rail's label (its own
+      # identity), so nothing new is created and the suggestion is retyped
+      # and renamed under what it actually is.
+      assert_no_difference -> { @family.recurring_transactions.count } do
+        travel_to(Date.new(2026, 3, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      stale.reload
+      assert stale.suggested?
+      assert_equal "SPOTIFY", stale.name
+      assert_equal "SPOTIFY", stale.matcher_name
+      assert stale.typed_subscription?
+    end
+
+    test "a suggestion whose type the user set keeps it against detection's retyping" do
+      account = @family.accounts.first
+      pinned = create_detected_series(
+        account: account, name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+        amount: 9.99, day: 10, status: "suggested", bill_type: "bill",
+        matcher_hints: {
+          "detected_name" => "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+          "bill_type_pinned" => true
+        }
+      )
+      create_entries_on(
+        [ Date.new(2026, 1, 10), Date.new(2026, 2, 10), Date.new(2026, 3, 10) ],
+        account: account, name: "PayPal (Europe) S.a.r.l. et Cie, S.C.A.",
+        amount: 9.99, notes: "PP.4843.PP . SPOTIFY, Ihr Einkauf bei SPOTIFY"
+      )
+
+      assert_no_difference -> { @family.recurring_transactions.count } do
+        travel_to(Date.new(2026, 3, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      pinned.reload
+      assert pinned.typed_bill?, "the user's own type is a declaration detection must respect"
     end
 end

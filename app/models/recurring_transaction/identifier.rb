@@ -178,14 +178,12 @@ class RecurringTransaction
         .where("entries.date >= ?", lookback.ago.to_date)
         .where("entries.amount < 0")
         .where.not("transactions.kind": Transaction::TRANSFER_KINDS)
-        .includes(:entryable)
+        .includes(entryable: :merchant)
         .to_a
 
       inflows
         .group_by do |entry|
-          transaction = entry.entryable
-          identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, cluster_label(entry.name, on: entry.date) ]
-          [ identifier, entry.currency, entry.account_id ]
+          [ entry_identifier(entry.entryable, entry), entry.currency, entry.account_id ]
         end
         .filter_map do |(identifier, currency, account_id), group|
           next if group.size < min_occurrences
@@ -197,7 +195,7 @@ class RecurringTransaction
           last_occurrence = group.max_by(&:date)
 
           {
-            name: identifier.first == :name ? last_occurrence.name : nil,
+            name: identifier.first == :name ? effective_entry_name(last_occurrence) : nil,
             merchant_id: identifier.first == :merchant ? identifier.last : nil,
             currency: currency,
             account_id: account_id,
@@ -250,7 +248,8 @@ class RecurringTransaction
 
         identity = pattern_identity(pattern)
         candidates = existing_by_identity[identity] || []
-        claimed = nearest_within_tolerance(candidates, pattern[:expected_amount_avg])
+        candidates += legacy_aggregator_candidates(existing_by_identity, pattern)
+        claimed = nearest_within_tolerance(candidates.uniq, pattern[:expected_amount_avg])
 
         if claimed
           # Manual rows are refreshed by the dedicated variance pass; ended
@@ -364,7 +363,7 @@ class RecurringTransaction
           .where("accounts.accountable_type IS NULL OR accounts.accountable_type NOT IN (?)", NON_BILLABLE_ACCOUNTABLE_TYPES)
           .where("entries.date >= ?", lookback_date)
           .where.not("transactions.kind": Transaction::TRANSFER_KINDS)
-          .includes(:entryable)
+          .includes(entryable: :merchant)
           .to_a
 
         # Group by merchant (if present) or the label's clustering key, plus
@@ -375,13 +374,13 @@ class RecurringTransaction
         # card masks, reference tokens) that never labels the same payee twice
         # the same way, so name grouping goes through the deterministic,
         # LLM-free cluster_label below -- see its own comment for what that
-        # strips.
+        # strips. Aggregator-routed movements (PayPal and kin) read their
+        # identity out of the structured remittance through entry_identifier,
+        # so the rail one family's subscriptions share never becomes the group.
         grouped_transactions = entries_with_transactions
           .select { |entry| entry.entryable.is_a?(Transaction) }
           .group_by do |entry|
-            transaction = entry.entryable
-            identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, cluster_label(entry.name, on: entry.date) ]
-            [ identifier, entry.currency, entry.account_id ]
+            [ entry_identifier(entry.entryable, entry), entry.currency, entry.account_id ]
           end
 
         patterns = []
@@ -497,8 +496,12 @@ class RecurringTransaction
           # off the group key so suggestions present the payee the user
           # recognizes, not its lowercase clustering key. Per-cluster, not
           # per-group: a group whose two clusters carry different label noise
-          # each present their own current label.
-          pattern[:name] = last_occurrence.name
+          # each present their own current label. Aggregator-routed clusters
+          # present the remittance payee for the same reason, with the raw
+          # label kept alongside for the legacy claim in identify_recurring_
+          # patterns.
+          pattern[:name] = effective_entry_name(last_occurrence)
+          pattern[:raw_name] = last_occurrence.name
         end
 
         pattern
@@ -577,6 +580,20 @@ class RecurringTransaction
           records: to_refresh,
           associations: [ :recurrence_rules, :account, :destination_account ]
         ).call
+      end
+
+      # A pattern whose payee came out of the remittance can claim a series
+      # detection named by the rail before the extraction existed: that
+      # series' identity is the rail's label, so for the same account it is a
+      # legitimate claim key for the same obligation -- the stale suggestion
+      # heals under its recognizable name instead of sitting beside a fresh
+      # duplicate.
+      def legacy_aggregator_candidates(existing_by_identity, pattern)
+        return [] if pattern[:raw_name].blank? || pattern[:name].blank?
+        return [] if cluster_label(pattern[:raw_name]) == cluster_label(pattern[:name])
+
+        key = [ [ :name, cluster_label(pattern[:raw_name]) ], pattern[:currency], pattern[:account_id], nil ]
+        existing_by_identity[key] || []
       end
 
       # Same shape as identity_key, built from a detected pattern.
@@ -681,6 +698,33 @@ class RecurringTransaction
         end
       end
 
+      # A banked movement's identifying name: its own name, unless that name
+      # is the aggregator rail a PayPal-routed charge carries -- then the
+      # structured remittance payee is the name that identifies the payment.
+      # Rows that predate the import-side extraction (or that a sync lock
+      # kept under the rail's name) still group and present as the payee they
+      # actually paid, instead of collapsing every PayPal subscription into
+      # one "PayPal" group.
+      def effective_entry_name(entry)
+        Entry::RemittancePayee.effective_name(
+          counterparty: entry.name,
+          remittance_lines: Entry::RemittancePayee.entry_lines(entry)
+        )
+      end
+
+      # The identity a movement groups under: its merchant, unless that
+      # merchant is itself the aggregator rail (a pre-extraction "PayPal"
+      # merchant row sorts every routed purchase into one bucket no detection
+      # can recover from) -- then the effective name decides.
+      def entry_identifier(transaction, entry)
+        merchant_name = transaction.merchant&.name
+        if transaction.merchant_id.present? && !Entry::RemittancePayee.aggregator_counterparty?(merchant_name)
+          [ :merchant, transaction.merchant_id ]
+        else
+          [ :name, cluster_label(effective_entry_name(entry), on: entry.date) ]
+        end
+      end
+
       # The key two raw labels must share for detection to group them as one
       # payee: LabelNormalizer's deterministic noise strip first, then the
       # focused CLUSTER_LABEL_NOISE matchers for label residue a display name
@@ -726,10 +770,47 @@ class RecurringTransaction
           expected_amount_avg: pattern[:expected_amount_avg]
         )
 
+        refresh_detected_typing(recurring, pattern)
+
         if fillable_category?(recurring)
           classification = Classifier.classify(name: pattern[:name] || pattern[:entries].first.name, entries: pattern[:entries])
           fill_blank_category(recurring, classification.category_id)
         end
+      end
+
+      # A still-unconfirmed detection suggestion retakes the typing and naming
+      # the recognizer currently produces, so a series born before a classifier
+      # or payee-extraction fix (a rail-named "PayPal" row typed bill) heals on
+      # the next pass instead of carrying the stale shape until someone deletes
+      # it by hand. Only detection's own unconfirmed output: a confirmed series
+      # is the user's declaration, and `bill_type_pinned` -- stamped by the
+      # series form whenever the user sets the type themselves -- outranks
+      # detection either way. Income claims stay income; only obligations
+      # re-take the bill/subscription typing.
+      def refresh_detected_typing(recurring, pattern)
+        return unless pattern[:amount].positive?
+        return unless recurring.suggested? && !recurring.manual?
+        return if recurring.matcher_hints.to_h["bill_type_pinned"] == true
+
+        hints = recurring.matcher_hints.to_h
+        if pattern[:merchant_id].nil? && pattern[:name].present?
+          # The user's own name is never overwritten: only a name still
+          # identical to the one detection originally wrote follows the new
+          # one. The stored detected_name follows regardless, so the matcher
+          # keeps reading the names the payee now answers to.
+          recurring.name = pattern[:name] if recurring.name == hints["detected_name"]
+          hints = hints.merge("detected_name" => pattern[:name])
+        end
+
+        classification = Classifier.classify(
+          name: pattern[:name] || recurring.matcher_name,
+          entries: pattern[:entries],
+          account: pattern[:account_id] && Account.find_by(id: pattern[:account_id])
+        )
+        recurring.bill_type = classification.bill_type
+        recurring.autopay = classification.autopay
+        recurring.matcher_hints = hints
+        recurring.save! if recurring.changed?
       end
 
       # A series' category is classified once, when detection creates it, so
