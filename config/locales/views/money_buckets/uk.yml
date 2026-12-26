@@ -3,6 +3,7 @@ uk:
   money_buckets:
     title: Грошевий огляд
     available: Доступно
+    until_income: До наступного доходу
     scheduled: Запланені
     being_saved: Відкладовано
     free_to_use: Вільно використовувати

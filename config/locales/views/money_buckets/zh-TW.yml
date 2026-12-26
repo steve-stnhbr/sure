@@ -3,6 +3,7 @@ zh-TW:
   money_buckets:
     title: 資金概況
     available: 可用
+    until_income: 到下個收入前待付
     scheduled: 已排程
     being_saved: 儲蓄中
     free_to_use: 可自由使用

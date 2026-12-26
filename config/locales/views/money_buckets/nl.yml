@@ -3,6 +3,7 @@ nl:
   money_buckets:
     title: Geld in één oogopslag
     available: Beschikbaar
+    until_income: Vóór de volgende inkomst
     scheduled: Gepland
     being_saved: In besparing
     free_to_use: Vrij te gebruiken

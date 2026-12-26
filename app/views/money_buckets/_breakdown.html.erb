@@ -1,14 +1,21 @@
 <%# locals: (bucket:) %>
-<%# The four money-at-a-glance buckets, rendered in the fixed `Money::Bucket`
-    order: available, scheduled, being_saved, free_to_use. The money math lives
-    only in the PORO; this partial is the single rendering of its labeled rows,
-    shared verbatim between the mobile bottom sheet and the desktop surface, so
-    the two can never drift apart. %>
+<%# The five money-at-a-glance buckets, rendered in the fixed `Money::Bucket`
+    order: available, until_income, scheduled, being_saved, free_to_use. The
+    money math lives only in the PORO; this partial is the single rendering of
+    its labeled rows, shared verbatim between the mobile bottom sheet and the
+    desktop surface, so the two can never drift apart.
+
+    until_income is the one bucket that answers "how far until the family's
+    money comes in again", so its row pairs the amount with the date of that
+    next income; without a planned income the amount alone stands (zero)
+    rather than getting a date it would be wrong to invent. %>
 <%= tag.dl class: "space-y-2" do %>
   <% bucket.to_a.each do |key, amount| %>
+    <% value = format_money(amount, precision: 0) %>
+    <% value += " · #{I18n.l(bucket.next_income_on, format: :short)}" if key == :until_income && bucket.next_income_on %>
     <%= render DS::DetailRow.new(
           label: t("money_buckets.#{key}"),
-          value: format_money(amount, precision: 0),
+          value: value,
           align: :center,
           value_class: "privacy-sensitive tabular-nums"
         ) %>

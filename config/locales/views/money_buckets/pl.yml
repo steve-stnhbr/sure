@@ -3,6 +3,7 @@ pl:
   money_buckets:
     title: Pieniądze na skrócie
     available: Dostępne
+    until_income: Do kolejnego dochodu
     scheduled: Planowane
     being_saved: Odłożone
     free_to_use: Do swobodnej wydania
