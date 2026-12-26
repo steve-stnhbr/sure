@@ -339,6 +339,24 @@ de:
       price_down: "−%{percent} %"
       empty_title: Bisher keine Abos
       empty_description: Sure erkennt wiederkehrende Zahlungen aus Ihrer Rechnungshistorie; erkannte Zahlungen landen hier, sobald Sie bestätigen. Eigene ergänzungen sind ebenfalls möglich.
+    analysis_subscriptions:
+      # Der deterministische "Finanzguru"-Blick der Abostab: Kosten als Verlauf,
+      # die Beiträge, die die Zahlen den Handlungen liefern, und wo das Geld geht.
+      title: Was deine Abos kosten
+      monthly: "Pro Monat"
+      annual: "Projahr"
+      count: "Abos"
+      biggest: "Größtes Abo"
+      price_rises:
+        title: "Dieses Jahr teicher"
+        line: "%{from} → %{to}"
+      stale:
+        title: "In 90 Tagen keine Zahlung"
+        hint: "Vermutlich endet? Kündige den Abo, wenn du ihn längst nicht mehr nutzt."
+        saving: "Mögliche Ersparung:"
+        per_month: "pro Monat"
+      top:
+        title: "Wo das Geld geht"
 
     show:
       edit: "Rechnung bearbeiten"

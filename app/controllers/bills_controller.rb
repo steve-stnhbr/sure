@@ -424,6 +424,14 @@ class BillsController < ApplicationController
         @subscriptions.select! { |series| ids.include?(series.id) }
       end
 
+      # The deterministic analysis the segment presents between its rollup and
+      # its parts: totals, price rises, stale series and the cost ranking,
+      # derived from the same list and the stale ids the advisory already
+      # counted, so it costs this render no extra pass over the family's rows.
+      @subscription_analysis = RecurringTransaction::SubscriptionAnalysis.new(
+        Current.family, @subscriptions, stale_series_ids: @subscription_advisory.stale_series_ids
+      )
+
       load_subscription_rollup(@subscriptions)
 
       # The row's next occurrence, for the next due date, the payment state

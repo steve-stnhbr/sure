@@ -1911,6 +1911,80 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match "PRIMETIME", response.body
   end
 
+  # The finanzguru-style analysis: deterministic figures derived in a PORO from
+  # the family's own rows, rendered only on this segment, between the rollup
+  # and the list. Every money value in it must inherit the app-wide blur.
+  test "the analysis section states the totals with privacy-sensitive figures" do
+    raised = create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription")
+    raised.recurring_price_changes.create!(effective_on: 40.days.ago.to_date,
+      previous_amount: 19.99, new_amount: 24.99, currency: "USD", source: "detected")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "#subscription-analysis" do
+      assert_select "h2", text: I18n.t("bills.analysis_subscriptions.title"), count: 1
+      assert_select "[data-testid=analysis-totals]"
+      # Monthly, annual and the biggest carry money; the count is just a number.
+      assert_select "[data-testid=analysis-totals] [class~=privacy-sensitive]", count: 3,
+        text: /[0-9]/, message: "every money figure in the analysis must inherit the privacy blur"
+    end
+  end
+
+  test "the analysis section names the stale subscriptions and the possible saving" do
+    create_bill(name: "GHOSTGYM", amount: 30, bill_type: "subscription", dedup_scope: "ghost")
+    paid = create_bill(name: "PRIMETIME", amount: 14.99, bill_type: "subscription", dedup_scope: "pt")
+    settle_past_cycle(paid, months_ago: 1, amount: 14.99)
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "[data-testid=analysis-stale] *", text: "GHOSTGYM"
+    assert_select "[data-testid=analysis-stale] p", text: I18n.t("bills.analysis_subscriptions.stale.hint")
+    assert_select "[data-testid=analysis-stale]", text: /PRIMETIME/, count: 0,
+      message: "a series paid inside the window is not stale"
+  end
+
+  test "the analysis section lists the most expensive subscriptions by annualized cost" do
+    create_bill(name: "SPARKLY", amount: 29.99, bill_type: "subscription")
+    create_bill(name: "SAQUIO", amount: 5, bill_type: "subscription", dedup_scope: "sq")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "[data-testid=analysis-top-subscriptions]" do
+      assert_select "tr", count: 3 # the header plus the two ranked rows
+    end
+    assert_select "[data-testid=analysis-top-subscriptions] tr:nth-of-type(1)", text: /SPARKLY/
+    assert_select "[data-testid=analysis-top-subscriptions] tr:nth-of-type(2)", text: /SAQUIO/
+  end
+
+  # The analysis is this segment's work; the other Bills views never drafted it.
+  test "the analysis section renders only on the subscriptions view" do
+    create_bill(name: "STREAMFLIX", amount: 24.99, bill_type: "subscription")
+    declare_income(name: "Frito Lay", amount: -1200, payday: Date.current + 5)
+
+    [ bills_url, bills_url(view: "calendar"), bills_url(view: "paycheck"),
+      bills_url(view: "all") ].each do |url|
+      get url
+
+      assert_response :success
+      assert_select "[data-testid=subscription-analysis]", count: 0,
+        message: "the analysis section leaked onto #{url}"
+    end
+  end
+
+  test "a family without subscriptions sees the empty state without an analysis section" do
+    create_bill(name: "Rent", amount: 1200)
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select "[data-testid=subscription-analysis]", count: 0
+    assert_match I18n.t("bills.subscriptions.empty_title"), response.body
+    assert_no_match I18n.t("bills.analysis_subscriptions.title"), response.body
+  end
+
   # Pay stays on the bills row verb and Pause stays on the series menu: the
   # endpoints are the existing ones, and both keep working from this page.
   test "the subscriptions segment keeps the pay and cancel actions in reach" do

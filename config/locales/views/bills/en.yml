@@ -291,6 +291,24 @@ en:
       price_down: "−%{percent}%"
       empty_title: No subscriptions yet
       empty_description: Detected recurring payments confirm into this list at their current price, and you can add one by hand to keep an eye on the next charge.
+    analysis_subscriptions:
+      # The deterministic "finanzguru" readout of the segment: costs as a
+      # rate, the decisions the figures support, and where the money goes.
+      title: What your subscriptions cost
+      monthly: A month
+      annual: A year
+      count: Subscriptions
+      biggest: Biggest single subscription
+      price_rises:
+        title: Price rises this year
+        line: "%{from} → %{to}"
+      stale:
+        title: No payment in 90 days
+        hint: Probably ended? Cancel it from the series menu if you stopped using it.
+        saving: "Potential saving:"
+        per_month: a month
+      top:
+        title: Where the money goes
     show:
       edit: Edit bill
     index:
