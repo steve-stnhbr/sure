@@ -62,6 +62,7 @@ es:
         one: 1 pago
         other: "%{count} pagos"
       notes: Notas
+      bank_texts: "Concepto del pago"
       trial_chip: La prueba termina el %{date}
       renews_chip: Se renueva el %{date}
       cancelled_chip: Cancelado el %{date}

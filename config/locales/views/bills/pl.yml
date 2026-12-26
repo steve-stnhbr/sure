@@ -79,6 +79,7 @@ pl:
       manual_payment: Płatność ręczna
       next_payment: Następna płatność
       notes: Notatki
+      bank_texts: "Tytuł płatności"
       overview: Przegląd
       payment_count:
         few: "%{count} płatności"

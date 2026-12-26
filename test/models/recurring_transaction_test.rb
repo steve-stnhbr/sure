@@ -58,6 +58,64 @@ class RecurringTransactionTest < ActiveSupport::TestCase
     assert series.errors.key?(:bank_reference)
   end
 
+  test "recent_bank_texts reads the linked payments' remittance lines, newest first" do
+    series = @family.recurring_transactions.create!(
+      name: "PayPal (Europe) S.a.r.l.", account: @account, amount: 9.99, currency: "USD",
+      expected_day_of_month: 10, last_occurrence_date: 1.month.ago.to_date,
+      next_expected_date: 1.month.from_now.to_date, status: "active", manual: true
+    )
+
+    # Two linked charges, one with a second note line: only the first line of
+    # each is the bank's own wording of the payment.
+    [ 2, 1 ].each_with_index do |months_ago, _i|
+      entry = @account.entries.create!(
+        date: months_ago.months.ago.to_date, amount: 9.99, currency: "USD",
+        name: "PayPal (Europe) S.a.r.l.",
+        notes: "PP.484#{months_ago}.PP . SPOTIFY, Ihr Einkauf bei SPOTIFY\nEnd-to-End-Ref. WG 4711",
+        entryable: Transaction.create!
+      )
+      occurrence = series.recurring_occurrences.create!(
+        family: @family, original_due_on: entry.date, due_on: entry.date, currency: "USD",
+        expected_amount: 9.99, status: "paid", closed_at: Time.current, closed_source: "auto"
+      )
+      occurrence.allocations.create!(
+        entry: entry, allocated_amount: 9.99, currency: "USD", source: "auto_matched"
+      )
+    end
+
+    texts = series.recent_bank_texts
+
+    assert_equal 2, texts.length
+    assert_equal 1.month.ago.to_date, texts.first.date, "newest charge first"
+    assert_equal "PP.4841.PP . SPOTIFY, Ihr Einkauf bei SPOTIFY", texts.first.line
+    assert_equal "PayPal (Europe) S.a.r.l.", texts.first.name
+  end
+
+  test "recent_bank_texts falls back to name-matched entries when nothing is linked yet" do
+    series = @family.recurring_transactions.create!(
+      name: "WATER CO", account: @account, amount: 40, currency: "USD", expected_day_of_month: 5,
+      last_occurrence_date: Date.current, next_expected_date: 1.month.from_now.to_date,
+      status: "active", manual: true
+    )
+
+    # No occurrences, no allocations: a fresh suggestion's shape. The newer
+    # charge carries no notes at all -- it says nothing and is skipped, so the
+    # older charge's wording is what shows.
+    @account.entries.create!(
+      date: 1.month.ago.to_date, amount: 40, currency: "USD", name: "WATER CO",
+      notes: "Rechnung 4711 Wasser", entryable: Transaction.create!
+    )
+    @account.entries.create!(
+      date: Date.current, amount: 40, currency: "USD", name: "WATER CO",
+      entryable: Transaction.create!
+    )
+
+    texts = series.recent_bank_texts
+
+    assert_equal 1, texts.length
+    assert_equal "Rechnung 4711 Wasser", texts.first.line
+    assert_equal 1.month.ago.to_date, texts.first.date
+  end
 
   test "payable ignores a debt destination that belongs to another family" do
     foreign_card = families(:empty).accounts.create!(

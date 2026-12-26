@@ -1218,7 +1218,55 @@ class RecurringTransaction < ApplicationRecord
     [ learned, Matcher::MAX_LEARNED_TOLERANCE_PCT ].min
   end
 
+  # One bank line from this series' payments, the Verwendungszweck as the
+  # bank wrote it: what identifies a charge when the recipient label alone
+  # does not -- a PayPal-routed subscription, an opaque SEPA creditor.
+  BankText = Data.define(:date, :name, :line)
+
+  # The series' most recent remittance lines, newest first, distinct by text:
+  # entries the matcher linked through occurrences first, then -- for a
+  # series too new to have links, a fresh suggestion -- the latest entries the
+  # series answers to by name. Display only; the matcher's own comparisons
+  # stay in Matcher.
+  def recent_bank_texts(limit: 3)
+    entries = allocation_linked_entries(limit * 3)
+    entries = name_matched_entries(limit * 3) if entries.empty?
+
+    entries
+      .filter_map { |entry| bank_text_from(entry) }
+      .uniq { |text| [ text.name.to_s.downcase, text.line.to_s.downcase ] }
+      .first(limit)
+  end
+
   private
+    # The first non-blank note line of an entry, with its date and name.
+    def bank_text_from(entry)
+      line = entry.notes.to_s.split("\n").map(&:strip).reject(&:blank?).first
+      BankText.new(date: entry.date, name: entry.name, line: line) if line.present?
+    end
+
+    # The series' linked payment entries: allocations (any state -- a
+    # suggestion's auto-matches included) through its occurrences.
+    def allocation_linked_entries(count)
+      Entry.where(id: RecurringAllocation.where(recurring_occurrence_id: recurring_occurrences.select(:id)).select(:entry_id))
+           .order(date: :desc, id: :desc)
+           .limit(count)
+    end
+
+    # Latest entries answering to one of the series' known names, on its own
+    # account when it names one. LOWER comparison only: known names are
+    # normalized (downcased, squished) and no SQL expression reproduces that
+    # exactly, so an unusual spacing in a bank text matches nothing here --
+    # this is identification for display, never matching.
+    def name_matched_entries(count)
+      scope = family.entries.where(entryable_type: "Transaction")
+      scope = scope.where(account_id: account_id) if account_id.present?
+
+      scope.where("LOWER(entries.name) IN (?)", known_names.to_a)
+           .order(date: :desc, id: :desc)
+           .limit(count)
+    end
+
     # Issue #1590: a recurring transfer's future occurrences rarely share the
     # seed's name (user free-text, importer wording, the auto-matcher's
     # "Transfer to ..."), so name-based matching returns [] and the Cleaner

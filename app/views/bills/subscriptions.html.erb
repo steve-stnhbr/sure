@@ -97,6 +97,7 @@
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-medium <%= bills_series_tone(subscription) %> truncate hover:underline"><%= subscription.display_name %></p>
                   <p class="text-xs text-secondary truncate"><%= bills_series_subline(subscription) %></p>
+                  <%= render "bills/bank_text_line", series: subscription %>
                 </div>
                 <div class="shrink-0 text-right">
                   <p class="text-sm font-medium <%= bills_series_amount_tone(subscription) %> privacy-sensitive">
@@ -154,6 +155,7 @@
                   <% end %>
                 </div>
                 <p class="text-xs text-secondary truncate"><%= bills_series_subline(subscription) %></p>
+                <%= render "bills/bank_text_line", series: subscription %>
               </div>
             </div>
           <% end %>

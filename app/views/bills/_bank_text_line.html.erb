@@ -1,0 +1,8 @@
+<%# locals: (series:, limit: 1) %>
+<%# The remittance line of the series' latest charge, under the schedule: the
+    bank's own wording is what identifies a subscription the recipient label
+    alone does not (a PayPal-routed charge, an opaque SEPA creditor). Truncated
+    the way the subline is, and quiet: subdued, one line, no chrome. %>
+<% if (bank_text = series.recent_bank_texts(limit: limit).first) %>
+  <p class="text-xs text-subdued truncate"><%= bank_text.line %></p>
+<% end %>

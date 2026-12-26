@@ -76,6 +76,7 @@ fr:
       manual_payment: Paiement manuel
       next_payment: Prochain paiement
       notes: Remarques
+      bank_texts: "Libellé du paiement"
       once_kind_hint: Marquez la transaction comme ponctuelle pour l'exclure de vos moyennes.
       overview: Aperçu
       payment_count:

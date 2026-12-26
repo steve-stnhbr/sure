@@ -65,6 +65,7 @@ pt-BR:
         one: "%{count} pagamento"
         other: "%{count} pagamentos"
       notes: Observações
+      bank_texts: "Descrição do pagamento"
       trial_chip: Teste termina em %{date}
       renews_chip: Renova em %{date}
       cancelled_chip: Cancelada em %{date}

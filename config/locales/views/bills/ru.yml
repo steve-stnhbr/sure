@@ -65,6 +65,7 @@ ru:
         many: '%{count} оплат'
         other: '%{count} оплаты'
       notes: Заметки
+      bank_texts: "Назначение платежа"
       trial_chip: Пробный период до %{date}
       renews_chip: Продление %{date}
       cancelled_chip: Отменено %{date}

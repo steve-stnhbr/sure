@@ -60,6 +60,7 @@ nb:
         one: '%{count} betaling'
         other: '%{count} betalinger'
       notes: Notater
+      bank_texts: "Betalingsreferanse"
       trial_chip: Prøveperioden slutter %{date}
       renews_chip: Fornyes %{date}
       cancelled_chip: Sagt opp %{date}

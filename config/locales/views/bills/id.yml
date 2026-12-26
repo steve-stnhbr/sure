@@ -70,6 +70,7 @@ id:
         one: "1 pembayaran"
         other: "%{count} pembayaran"
       notes: Catatan
+      bank_texts: "Keterangan transaksi"
       trial_chip: "Uji coba berakhir pada %{date}"
       renews_chip: "Diperpanjang pada %{date}"
       cancelled_chip: "Dibatalkan pada %{date}"

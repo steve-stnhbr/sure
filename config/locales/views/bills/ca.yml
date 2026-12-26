@@ -61,6 +61,7 @@ ca:
         one: '%{count} pagament'
         other: '%{count} pagaments'
       notes: Notes
+      bank_texts: "Concepte del pagament"
       trial_chip: La prova acaba el %{date}
       renews_chip: Es renova el %{date}
       cancelled_chip: Cancel·lada el %{date}

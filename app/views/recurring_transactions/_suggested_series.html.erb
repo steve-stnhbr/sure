@@ -52,6 +52,14 @@
         &middot; <%= frequency_label(suggestion) %>
         &middot; <%= t("recurring_transactions.suggested.seen_count", count: suggestion.occurrence_count) %>
       </p>
+      <%# The remittance line of the latest charge the detector grouped: the
+          bank's own wording identifies what the suggestion is before anyone
+          accepts it, which the recipient label alone rarely does. %>
+      <% if (bank_text = suggestion.recent_bank_texts.first) %>
+        <p class="text-xs text-subdued truncate mt-1">
+          <%= l(bank_text.date, format: :short) %> &middot; <%= bank_text.line %>
+        </p>
+      <% end %>
     <% end %>
   <% end %>
 <% end %>

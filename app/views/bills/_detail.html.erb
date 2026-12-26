@@ -195,4 +195,19 @@
       <p class="text-sm text-primary px-3"><%= series.notes %></p>
     <% end %>
   <% end %>
+
+  <%# What the bank actually wrote on the recent charges (Verwendungszweck):
+      the fine detail that identifies a subscription the recipient label does
+      not, and the wording a stable token can be picked out of for the series
+      form's reference match. %>
+  <% if (bank_texts = series.recent_bank_texts).any? %>
+    <%= render DS::Disclosure.new(title: t("bills.detail.bank_texts")) do %>
+      <% bank_texts.each do |bank_text| %>
+        <p class="text-sm text-primary px-3">
+          <span class="text-xs text-secondary"><%= l(bank_text.date, format: :short) %></span>
+          <%= bank_text.line %>
+        </p>
+      <% end %>
+    <% end %>
+  <% end %>
 </div>

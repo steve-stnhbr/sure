@@ -73,6 +73,7 @@ zh-TW:
         one: 1 筆付款
         other: '%{count} 筆付款'
       notes: 備註
+      bank_texts: "付款附言"
       trial_chip: 試用期 %{date} 結束
       renews_chip: '%{date} 續訂'
       cancelled_chip: 已於 %{date} 取消

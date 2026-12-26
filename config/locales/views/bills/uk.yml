@@ -65,6 +65,7 @@ uk:
         many: '%{count} оплат'
         other: '%{count} оплати'
       notes: Нотатки
+      bank_texts: "Призначення платежу"
       trial_chip: Пробний період до %{date}
       renews_chip: Поновлення %{date}
       cancelled_chip: Скасовано %{date}

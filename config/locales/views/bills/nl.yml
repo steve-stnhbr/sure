@@ -62,6 +62,7 @@ nl:
         one: "1 betaling"
         other: "%{count} betalingen"
       notes: "Notities"
+      bank_texts: "Betalingsomschrijving"
       trial_chip: "Proefperiode eindigt %{date}"
       renews_chip: "Verlenging %{date}"
       cancelled_chip: "Opgezegd %{date}"

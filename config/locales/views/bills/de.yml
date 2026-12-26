@@ -187,6 +187,7 @@ de:
         one: "1 Zahlung"
         other: "%{count} Zahlungen"
       notes: "Notizen"
+      bank_texts: "Verwendungszweck"
       trial_chip: "Testphase endet am %{date}"
       renews_chip: "Verlängert sich am %{date}"
       cancelled_chip: "Gekündigt am %{date}"

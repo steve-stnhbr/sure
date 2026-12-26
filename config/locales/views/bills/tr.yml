@@ -61,6 +61,7 @@ tr:
         one: '%{count} ödeme'
         other: '%{count} ödeme'
       notes: Notlar
+      bank_texts: "Ödeme açıklaması"
       trial_chip: Deneme %{date} tarihinde bitiyor
       renews_chip: '%{date} tarihinde yenilenir'
       cancelled_chip: '%{date} tarihinde iptal edildi'
