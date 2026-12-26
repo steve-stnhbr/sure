@@ -57,6 +57,33 @@ class RecurringTransaction::ClassifierTest < ActiveSupport::TestCase
     assert_equal "subscription", result.bill_type
   end
 
+  test "a flat modest bank charge with no name signal reads as a subscription too" do
+    result = Classifier.classify(name: "SOMEOBSCURESERVICE", entries: entries_of(9.99, 9.99), account: @depository)
+
+    assert_equal "subscription", result.bill_type
+  end
+
+  test "a German gym membership reads as a subscription off the bank account" do
+    result = Classifier.classify(name: "Gym Membership", entries: entries_of(45, 45, 45), account: @depository)
+
+    assert_equal "subscription", result.bill_type
+    assert result.autopay
+  end
+
+  test "Mitgliedschaft wording classifies as a subscription" do
+    result = Classifier.classify(name: "FITNESSSTUDIO MITGLIEDSCHAFT", entries: entries_of(29.9, 39.9), account: @depository)
+
+    assert_equal "subscription", result.bill_type
+  end
+
+  test "German bill wording stays a bill even when flat on a bank account" do
+    insurer = Classifier.classify(name: "ALLIANZ VERSICHERUNG", entries: entries_of(42, 42), account: @depository)
+    utility = Classifier.classify(name: "STADTWERKE MUENCHEN", entries: entries_of(75, 75), account: @depository)
+
+    assert_equal "bill", insurer.bill_type
+    assert_equal "bill", utility.bill_type
+  end
+
   test "varying amounts break the card-charge heuristic" do
     result = Classifier.classify(name: "SOMEOBSCURESERVICE", entries: entries_of(42.17, 39.80), account: @credit_card)
 

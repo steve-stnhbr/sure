@@ -18,15 +18,19 @@ class RecurringTransaction
       bitwarden nordvpn expressvpn sirius pandora tidal deezer duolingo
       headspace calm grammarly peloton planet\ fitness la\ fitness
       grok x.ai xai
+      membership mitgliedschaft verein gym fitness fitnessstudio
     ].freeze
 
     # Wording that marks classic push-payment obligations: utilities,
-    # telecom, insurance, housing, taxes.
+    # telecom, insurance, housing, taxes. German wording rides along,
+    # because European bank labels never say the English word and a flat
+    # modest charge from a bank account alone votes subscription.
     BILL_KEYWORDS = %w[
       electric power energy gas water sewer utility utilit* insurance insur*
       mortgage rent lease loan hoa property tax comcast xfinity spectrum
       cox centurylink frontier at&t verizon t-mobile tmobile mint\ mobile
       wireless phone internet interest finance\ charge
+      miete versich* strom wasser stadtwerk* telekom vodafone kabel rundfunk
     ].freeze
 
     # Buy-now-pay-later and financing: a fixed run of payments, then done.
@@ -88,8 +92,21 @@ class RecurringTransaction
         return true if matches?(SUBSCRIPTION_KEYWORDS)
 
         # No name signal: an identical-to-the-cent modest charge on a credit
-        # card is the shape of a card-on-file service.
-        flat_amounts? && modest_amount? && credit_card_account?
+        # card is the shape of a card-on-file service. The same shape on a
+        # plain bank account is a SEPA direct debit in practice -- the rail
+        # nearly every European subscription charges through -- so the
+        # heuristic must not require the card. The bill wordings above
+        # (insurance, utilities, mortgage, ...) keep push obligations out
+        # before this vote is ever reached.
+        flat_amounts? && modest_amount? && card_or_bank_account?
+      end
+
+      def card_or_bank_account?
+        credit_card_account? || bank_account?
+      end
+
+      def bank_account?
+        account&.accountable_type == "Depository"
       end
 
       # Whole words only. A substring test let "max" claim Maxwell Plumbing

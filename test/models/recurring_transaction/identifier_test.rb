@@ -1171,7 +1171,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
 
     series = @family.recurring_transactions.reload
     assert_equal 1, series.count, "a single lapse with resumption is a live series"
-    assert series.first.typed_bill?
+    assert series.first.typed_subscription?
     assert_equal 6, series.first.occurrence_count
   end
 
