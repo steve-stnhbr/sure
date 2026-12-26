@@ -56,6 +56,34 @@ class RecurringTransaction
     # monthly bound is the historical gate.
     LIVE_WITHIN_DAYS = { weekly: 14, biweekly: 21, monthly: 45, quarterly: 100, annual: 370 }.freeze
 
+    # Month-anchored subscriptions land inside a detection-only window wider
+    # than the payment path's: a charge due on a weekend posts on the next
+    # business day and a statement batch can shift postings by a week, so the
+    # observed day-of-month of a real subscription wanders well past the +-2
+    # the matcher pays borders in. A diagnosed live series -- 11 occurrences,
+    # 33-day median gaps, day-of-month spread 5, one missed month -- was
+    # rejected wholesale under the strict gate, which is why the whole shape
+    # is tolerated here. Scope matters as much as the number: this window is
+    # detection-only and never widens Schedule::DAY_MATCH_TOLERANCE, which the
+    # matcher, occurrence windows and price absorption all use at payment
+    # time. Weekly and biweekly cadences keep the strict window: a week-
+    # anchored series is classified by weekday before day-of-month ever
+    # votes, and their day guard carries nothing posting drift.
+    DETECTION_DAY_TOLERANCE = 6
+
+    # Usage-billed subscriptions (phone contracts, metered plans) keep their
+    # day airtight but their amount swings with consumption -- 7.5% bands split
+    # them into amount clusters too small for any cadence to see. When the
+    # strict-clustering of a group produced no series at all, a wider
+    # amount band may re-cluster it, accepted only because the shape is the
+    # exact opposite of noise: many occurrences, day-of-month inside the
+    # payment path's own strict +-2 window, gaps that vote monthly. Suggestions
+    # still wait for the user either way, so nothing is ever auto-active
+    # from the looser band; a genuinely-variable price tier inside it folds
+    # into a variance band instead of two dead clusters.
+    USAGE_BILLED_TOLERANCE_PCT = 25
+    USAGE_BILLED_MIN_OCCURRENCES = 4
+
     # Accounts whose activity is never a bill or an income source. Brokerage and
     # retirement feeds deliver dividends, reinvestments and payroll
     # contributions as plain Transaction rows rather than Trades, on a fixed
@@ -71,6 +99,47 @@ class RecurringTransaction
     # entries from an account whose type was never set.
     NON_BILLABLE_ACCOUNTABLE_TYPES = %w[Investment Crypto].freeze
 
+    # The deterministic clustering key for raw bank labels: one subscription's
+    # occurrences arrive with per-row noise ("SPOTIFY NV TECHNOL BR0372 14,99 EUR
+    # CNF 4711/TERMINA A", "PAYPAL *APPLE 1234", "CEDIS 88") that has nothing
+    # to do with WHICH payee was paid, and grouping by the raw label never
+    # compares two of them as equal -- the exact gap that a family without the
+    # LLM-based merchant normalization still sees (the LLM route needs a
+    # provider and an active rule, so detection must never depend on it).
+    #
+    # The heavyweight strip (rails, posting dates, masked PANs, reference
+    # numbers, aggregator prefixes) already exists and runs first:
+    # Transaction::LabelNormalizer. What is left is the residue a display name
+    # may keep but a KEY must drop, as a focused, commented matcher list --
+    # no giant regex wall by design.
+    CLUSTER_LABEL_NOISE = [
+      # Amounts and their currency, either order, any bank separator style:
+      # "14,99 EUR", "EUR 3.40", "$9.99".
+      /\b\d+(?:[.,]\d{1,2})?\s*(?:eur|usd|chf|gbp|cad|sek|dkk|nok|pln|czk|huf)\b/i,
+      /\b(?:eur|usd|chf|gbp|cad|sek|dkk|nok|pln|czk|huf)\s+\d+(?:[.,]\d{1,2})?\b/i,
+      # A bare two-decimal amount standing on its own token: "14,99", "9.99",
+      # with or without a currency symbol next to it.
+      /[$£€]\s*\d+(?:[.,]\d{1,2})?|\b\d{1,6}[.,]\d{2}\b/,
+      # Card masks and a trailing bare last-four: "Netfix**** 1234",
+      # "PAYPAL *APPLE x1234", "APPLE 73" -- grouping keeps one key per card
+      # number even when the bank rotates the masked digits per row.
+      /[*x×]{2,}\s*\d{0,4}\b/i,
+      /\b\d{4}\s*[*x×]{2,}/i,
+      /\bx\d{2,6}\b/i,
+      # A trailing bare number run -- masked PAN last-fours and statement
+      # reference numbers -- goes, if the merchant words made the same key.
+      /(?:\s\d{4,})\z/,
+      # Booking / confirmation tokens and the numbers they guard, including the
+      # mid-word bank truncations of "TERMINAL": "CNF 4711", "TERMINA A",
+      # "REFERENCE 88", "TERMINAT N0123456". The number tail is optional but,
+      # when present, takes its separator with it ("REF #0013332881").
+      # "APPL" is a merchant POINT-OF-SALE code, only ever accompanied by
+      # digits, so it is stripped in that form alone and never as a standing
+      # word.
+      /\b(?:cnf|ref(?:erenc\w*)?|mandat(?:e|s\s*referenz)?|termina\w*)\.?(?:\s*[:#\-]?\s*\d+)?/i,
+      /\bappl\.?\s*\d{3,6}\b/i
+    ].freeze
+
     # Read-only: recurring-shaped patterns NOT already covered by an
     # existing series, for the add-dialog picker. Two consistent
     # occurrences are enough to OFFER a candidate (the automatic pipeline
@@ -83,9 +152,7 @@ class RecurringTransaction
         next false unless pattern[:amount].negative? == wanted_negative
         next false if pattern[:expected_amount_avg].abs < MINIMUM_CANDIDATE_AMOUNT
 
-        identity = [ pattern[:merchant_id] ? [ :merchant, pattern[:merchant_id] ] : [ :name, pattern[:name] ],
-                     pattern[:currency], pattern[:account_id], nil ]
-        candidates = existing_by_identity[identity] || []
+        candidates = existing_by_identity[pattern_identity(pattern)] || []
         nearest_within_tolerance(candidates, pattern[:expected_amount_avg]).nil?
       end
     end
@@ -111,7 +178,7 @@ class RecurringTransaction
       inflows
         .group_by do |entry|
           transaction = entry.entryable
-          identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, entry.name ]
+          identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, cluster_label(entry.name, on: entry.date) ]
           [ identifier, entry.currency, entry.account_id ]
         end
         .filter_map do |(identifier, currency, account_id), group|
@@ -124,7 +191,7 @@ class RecurringTransaction
           last_occurrence = group.max_by(&:date)
 
           {
-            name: identifier.first == :name ? identifier.last : nil,
+            name: identifier.first == :name ? last_occurrence.name : nil,
             merchant_id: identifier.first == :merchant ? identifier.last : nil,
             currency: currency,
             account_id: account_id,
@@ -246,8 +313,10 @@ class RecurringTransaction
       # Identity as the unique indexes see it, minus dedup_scope: several
       # series can legitimately share this key (subscription tiers), which is
       # exactly why claiming goes through amount-nearness rather than lookup.
+      # Name-based identities read through cluster_label so detected series and
+      # the raw labels that found them meet in the same key space.
       def identity_key(recurring)
-        identifier = recurring.merchant_id.present? ? [ :merchant, recurring.merchant_id ] : [ :name, recurring.matcher_name ]
+        identifier = recurring.merchant_id.present? ? [ :merchant, recurring.merchant_id ] : [ :name, cluster_label(recurring.matcher_name) ]
         [ identifier, recurring.currency, recurring.account_id, recurring.destination_account_id ]
       end
 
@@ -272,68 +341,41 @@ class RecurringTransaction
           .includes(:entryable)
           .to_a
 
-        # Group by merchant (if present) or name, plus currency and account --
-        # deliberately NOT by amount. Amounts are clustered within tolerance
-        # inside each group, so three subscription tiers to one merchant remain
-        # three patterns while a price creep stays one.
+        # Group by merchant (if present) or the label's clustering key, plus
+        # currency and account -- deliberately NOT by amount. Amounts are
+        # clustered within tolerance inside each group, so three subscription
+        # tiers to one merchant remain three patterns while a price creep
+        # stays one. Raw labels carry per-occurrence noise (posting batches,
+        # card masks, reference tokens) that never labels the same payee twice
+        # the same way, so name grouping goes through the deterministic,
+        # LLM-free cluster_label below -- see its own comment for what that
+        # strips.
         grouped_transactions = entries_with_transactions
           .select { |entry| entry.entryable.is_a?(Transaction) }
           .group_by do |entry|
             transaction = entry.entryable
-            identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, entry.name ]
+            identifier = transaction.merchant_id.present? ? [ :merchant, transaction.merchant_id ] : [ :name, cluster_label(entry.name, on: entry.date) ]
             [ identifier, entry.currency, entry.account_id ]
           end
 
         patterns = []
 
         grouped_transactions.each do |(identifier, currency, account_id), entries|
-          cluster_by_amount(entries).each do |cluster|
-            cadence = classify_cadence(cluster)
-            next if cadence.nil?
+          found = cluster_by_amount(entries).filter_map do |cluster|
+            pattern_from_cluster(cluster, identifier, currency, account_id, min_occurrences)
+          end
+          patterns.concat(found)
 
-            minimum = cadence == :annual ? ANNUAL_MIN_OCCURRENCES : min_occurrences
-            next if cluster.size < minimum
-
-            # A cadence's own liveness: the last charge must have been recent
-            # enough that the series is still alive, not one the user
-            # cancelled a cycle or two ago.
-            last_occurrence = cluster.max_by(&:date)
-            next if last_occurrence.date < LIVE_WITHIN_DAYS.fetch(cadence).days.ago.to_date
-
-            first_occurrence = cluster.min_by(&:date)
-            days_of_month = cluster.map { |e| e.date.day }.sort
-            amounts = cluster.map(&:amount)
-            identifier_type, identifier_value = identifier
-
-            pattern = {
-              # The most recent charge is the current price; the cluster's
-              # spread is recorded as the variance band.
-              amount: last_occurrence.amount,
-              expected_amount_min: amounts.min,
-              expected_amount_max: amounts.max,
-              expected_amount_avg: amounts.sum / amounts.size,
-              currency: currency,
-              account_id: account_id,
-              expected_day_of_month: calculate_expected_day(days_of_month),
-              last_occurrence_date: last_occurrence.date,
-              first_occurrence_date: first_occurrence.date,
-              occurrence_count: cluster.size,
-              cadence: cadence,
-              month_of_year: last_occurrence.date.month,
-              entries: cluster
-            }
-
-            # A weekly or biweekly cadence lives on its weekday; the day of
-            # month column only carries it for display.
-            pattern[:weekday] = last_occurrence.date.wday if %i[weekly biweekly].include?(cadence)
-
-            if identifier_type == :merchant
-              pattern[:merchant_id] = identifier_value
-            else
-              pattern[:name] = identifier_value
-            end
-
-            patterns << pattern
+          next unless found.empty?
+          # The group's own newest charge is the liveness evidence for a
+          # usage-billed shape: the newest amount can sit past the fallback
+          # band's reach, which would otherwise age the surviving cluster.
+          usage_liveness_floor = entries.max_by(&:date).date
+          usage_billed_clusters(entries).each do |cluster|
+            pattern = pattern_from_cluster(cluster, identifier, currency, account_id, min_occurrences,
+                                           fallback: USAGE_BILLED_MIN_OCCURRENCES,
+                                           liveness_floor: usage_liveness_floor)
+            patterns << pattern if pattern
           end
         end
 
@@ -345,13 +387,13 @@ class RecurringTransaction
       # cluster's running mean, else starts a new one. Comparing against the
       # mean (not the neighbor) stops a chain of small steps from drifting one
       # cluster across genuinely different prices.
-      def cluster_by_amount(entries)
+      def cluster_by_amount(entries, tolerance_pct: DEFAULT_TOLERANCE_PCT)
         clusters = []
 
         entries.sort_by(&:amount).each do |entry|
           current = clusters.last
 
-          if current && within_tolerance?(cluster_mean(current), entry.amount)
+          if current && within_tolerance?(cluster_mean(current), entry.amount, tolerance_pct)
             current << entry
           else
             clusters << [ entry ]
@@ -365,8 +407,106 @@ class RecurringTransaction
         cluster.sum(&:amount) / cluster.size
       end
 
-      def within_tolerance?(reference, amount)
-        (amount - reference).abs <= reference.abs * (DEFAULT_TOLERANCE_PCT / 100.0)
+      def within_tolerance?(reference, amount, tolerance_pct = DEFAULT_TOLERANCE_PCT)
+        (amount - reference).abs <= reference.abs * (tolerance_pct / 100.0)
+      end
+
+      # Builds a pattern from one amount cluster, or nil when the cluster
+      # carries no schedule worth proposing. The fallback floor overrides the
+      # caller's occurrence minimum for usage-billed shapes, whose wider
+      # amount band deserves its own evidence bar. liveness_floor carries the
+      # newest charge of the whole label/merchant group the cluster was cut
+      # from, used only by the usage-billed fallback: usage can push the
+      # newest charge past the fallback band's reach, splitting it off from
+      # the surviving cluster, and the resulting older-than-45-day "last
+      # occurrence" would misread a series the family still paid this month as
+      # dead. Liveness tracks reality, not clustering: a group that charged
+      # this month is alive. The strict path passes no floor, so normal
+      # clusters keep the historical gate on their own newest occurrence.
+      def pattern_from_cluster(cluster, identifier, currency, account_id, min_occurrences, fallback: nil, liveness_floor: nil)
+        cadence = classify_cadence(cluster)
+        return nil if cadence.nil?
+
+        minimum = cadence == :annual ? ANNUAL_MIN_OCCURRENCES : [ min_occurrences, fallback ].compact.max
+        return nil if cluster.size < minimum
+
+        # A cadence's own liveness: the last charge must have been recent
+        # enough that the series is still alive, not one the user
+        # cancelled a cycle or two ago.
+        last_occurrence = cluster.max_by(&:date)
+        liveness_date = [ last_occurrence.date, liveness_floor ].compact.max
+        return nil if liveness_date < LIVE_WITHIN_DAYS.fetch(cadence).days.ago.to_date
+
+        first_occurrence = cluster.min_by(&:date)
+        days_of_month = cluster.map { |e| e.date.day }.sort
+        amounts = cluster.map(&:amount)
+        identifier_type, identifier_value = identifier
+
+        pattern = {
+          # The most recent charge is the current price; the cluster's
+          # spread is recorded as the variance band.
+          amount: last_occurrence.amount,
+          expected_amount_min: amounts.min,
+          expected_amount_max: amounts.max,
+          expected_amount_avg: amounts.sum / amounts.size,
+          currency: currency,
+          account_id: account_id,
+          expected_day_of_month: calculate_expected_day(days_of_month),
+          last_occurrence_date: last_occurrence.date,
+          first_occurrence_date: first_occurrence.date,
+          occurrence_count: cluster.size,
+          cadence: cadence,
+          month_of_year: last_occurrence.date.month,
+          entries: cluster
+        }
+
+        # A weekly or biweekly cadence lives on its weekday; the day of
+        # month column only carries it for display.
+        pattern[:weekday] = last_occurrence.date.wday if %i[weekly biweekly].include?(cadence)
+
+        if identifier_type == :merchant
+          pattern[:merchant_id] = identifier_value
+        else
+          # The label the group's occurrences all share after clustering, kept
+          # off the group key so suggestions present the payee the user
+          # recognizes, not its lowercase clustering key. Per-cluster, not
+          # per-group: a group whose two clusters carry different label noise
+          # each present their own current label.
+          pattern[:name] = last_occurrence.name
+        end
+
+        pattern
+      end
+
+      # The usage-billed amount clusters for a group whose strict clustering
+      # produced nothing: see USAGE_BILLED_TOLERANCE_PCT for the why, and the
+      # gates below for the only shapes admitted. Each surviving cluster must
+      # itself be a tight-day monthly of at least the fallback floor --
+      # occurrence count, day spread and cadence are all judged per cluster,
+      # never on the group as a whole, so a group that is a usage-billed bill
+      # plus a burst of one-offs does not get its one-offs folded in.
+      def usage_billed_clusters(entries)
+        return [] unless entries.size >= USAGE_BILLED_MIN_OCCURRENCES
+
+        cluster_by_amount(entries, tolerance_pct: USAGE_BILLED_TOLERANCE_PCT).select do |cluster|
+          next false unless cluster.size >= USAGE_BILLED_MIN_OCCURRENCES
+
+          dates = cluster.map(&:date).sort
+          gaps = dates.each_cons(2).map { |a, b| (b - a).to_i }
+          monthly_core, _skip_bound = CADENCE_BANDS[:monthly]
+          next false unless monthly_core.cover?(median(gaps))
+
+          # Day-of-month spread inside the payment path's own strict window:
+          # usage billing moves the amount, never the day.
+          next false unless days_cluster_together?(dates.map(&:day))
+
+          true
+        end
+      end
+
+      def median(values)
+        sorted = values.sort
+        sorted[sorted.size / 2]
       end
 
       # A payday source is claimed by ANY declared income series sharing its
@@ -382,7 +522,7 @@ class RecurringTransaction
           if identifier_type == :merchant
             recurring.merchant_id == identifier_value
           else
-            recurring.merchant_id.nil? && recurring.matcher_name == identifier_value
+            recurring.merchant_id.nil? && cluster_label(recurring.matcher_name) == identifier_value
           end
         end
       end
@@ -415,8 +555,29 @@ class RecurringTransaction
 
       # Same shape as identity_key, built from a detected pattern.
       def pattern_identity(pattern)
-        [ pattern[:merchant_id] ? [ :merchant, pattern[:merchant_id] ] : [ :name, pattern[:name] ],
+        [ pattern[:merchant_id] ? [ :merchant, pattern[:merchant_id] ] : [ :name, cluster_label(pattern[:name]) ],
           pattern[:currency], pattern[:account_id], nil ]
+      end
+
+      # The key two raw labels must share for detection to group them as one
+      # payee: LabelNormalizer's deterministic noise strip first, then the
+      # focused CLUSTER_LABEL_NOISE matchers for label residue a display name
+      # may keep but a grouping key must not. Purely a grouping space -- the
+      # series' display name stays the raw label its occurrences carry, and
+      # the stored matcher (`matcher_name`) keeps it either way, so nothing is
+      # re-written from this method, it is only read through.
+      def cluster_label(name, on: nil)
+        cleaned = Transaction::LabelNormalizer.normalize(name || "", on: on, region: family.country).name.downcase
+
+        CLUSTER_LABEL_NOISE.each { |pattern| cleaned = cleaned.gsub(pattern, " ") }
+
+        cleaned
+          .gsub(/['"«»„]|\p{Quotation Mark}/u, " ")
+          .gsub(/\s+/, " ")
+          .strip
+          # Trailing single-letter orphans are residue of the stripped booking
+          # tokens ("TERMINA A"): drop the last one once the tokens are gone.
+          .sub(/\s\p{L}\z/, "")
       end
 
       # Refreshes a claimed series' cadence bookkeeping and variance band.
@@ -704,7 +865,9 @@ class RecurringTransaction
           next unless skip_bound.nil? || gaps.all? { |gap| gap <= skip_bound }
 
           next if %i[weekly biweekly].include?(cadence) && dates.map(&:wday).uniq.size > 1
-          next if %i[monthly quarterly annual].include?(cadence) && !days_cluster_together?(dates.map(&:day))
+          if %i[monthly quarterly annual].include?(cadence)
+            next unless days_cluster_together?(dates.map(&:day), detection_day_tolerance(cadence, gaps))
+          end
 
           return cadence
         end
@@ -712,22 +875,38 @@ class RecurringTransaction
         nil
       end
 
+      # The month-anchored day window a cadence's clusters must close around
+      # its own expected day. The strict payment window is the default; the
+      # wider detection one is granted only when BOTH hold -- the cluster's
+      # own cadence already came down as monthly, and the median gap itself
+      # sits inside the monthly core band. Anything else keeps the historical
+      # gate, so the loosening can never help a weekly run read as monthly (its
+      # cadence resolves by weekday, and its gaps live in the weekly band, not
+      # monthly's) or a burst of same-week charges grow into a "monthly".
+      # Weekly and biweekly decide on their weekday: they keep the strict day
+      # window unconditionally. Quarterly and annual likewise see stable
+      # posting days in practice and are not part of the diagnosed drift.
+      def detection_day_tolerance(cadence, gaps)
+        return Schedule::DAY_MATCH_TOLERANCE unless cadence == :monthly
+
+        monthly_core, = CADENCE_BANDS[:monthly]
+        monthly_core.cover?(median(gaps)) ? DETECTION_DAY_TOLERANCE : Schedule::DAY_MATCH_TOLERANCE
+      end
+
       # A recurring charge lands on the SAME day each month: every occurrence
-      # must sit within the matching tolerance (2 days) of the expected day
-      # on the circular calendar. Circular distance is what handles short
-      # months -- a day-30 bill's February charge on the 28th is 2 away, in.
-      #
-      # This replaced a standard-deviation test that averaged the drift and
-      # so accepted charges scattered across the 5th, 10th and 15th as one
-      # "recurring" pattern. Consistency is per-occurrence, not on average,
-      # and detection now agrees with the matcher about what "the same
-      # occurrence" means.
-      def days_cluster_together?(days)
+      # must sit within the day tolerance of the expected day on the circular
+      # calendar, comparing per-occurrence rather than on average so charges
+      # scattered across the 5th, 10th and 15th never read as one recurring
+      # "pattern". The tolerance defaults to the payment path's strict window
+      # (2 days, which the matcher and price absorption also use); detection's
+      # own posting-drift window is passed in by classify_cadence for
+      # monthly-and-slower band votes only -- see DETECTION_DAY_TOLERANCE.
+      def days_cluster_together?(days, tolerance = Schedule::DAY_MATCH_TOLERANCE)
         return false if days.empty?
 
         expected = calculate_expected_day(days)
 
-        days.all? { |day| circular_distance(day, expected) <= Schedule::DAY_MATCH_TOLERANCE }
+        days.all? { |day| circular_distance(day, expected) <= tolerance }
       end
 
       # Circular day distance is owned by Schedule; kept as a private alias

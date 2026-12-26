@@ -566,7 +566,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
   end
 
   test "updates manual recurring variance across 1 to 31 month boundary" do
-    travel_to Date.new(2026, 6, 7) do
+    travel_to(Date.new(2026, 6, 7)) do
       account = @family.accounts.first
       name = "Boundary Performance Subscription"
       recurring = @family.recurring_transactions.create!(
@@ -607,7 +607,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
   test "updates manual recurring variance for expected end of month in February" do
     account = @family.accounts.first
 
-    travel_to Date.new(2026, 3, 7) do
+    travel_to(Date.new(2026, 3, 7)) do
       name = "Non Leap Boundary Subscription"
       recurring = @family.recurring_transactions.create!(
         account: account,
@@ -640,7 +640,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
       assert_equal Date.new(2026, 2, 28), recurring.last_occurrence_date
     end
 
-    travel_to Date.new(2024, 3, 7) do
+    travel_to(Date.new(2024, 3, 7)) do
       name = "Leap Boundary Subscription"
       recurring = @family.recurring_transactions.create!(
         account: account,
@@ -678,7 +678,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
   # variance refresh must keep every weekly payment instead of only the ones
   # that happen to sit within two days of expected_day_of_month.
   test "updates manual weekly variance from every payment on the series' weekday" do
-    travel_to Date.new(2026, 6, 20) do
+    travel_to(Date.new(2026, 6, 20)) do
       account = @family.accounts.first
       name = "Weekly Lawn Service"
       fridays = [ Date.new(2026, 5, 29), Date.new(2026, 6, 5), Date.new(2026, 6, 12), Date.new(2026, 6, 19) ]
@@ -724,7 +724,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
   # detection observes a day shift, next_expected_date has to follow the new
   # day immediately, not one detection run later.
   test "a detected day shift moves next_expected_date onto the new day" do
-    travel_to Date.new(2026, 6, 20) do
+    travel_to(Date.new(2026, 6, 20)) do
       account = @family.accounts.first
       name = "Shifted Gym Membership"
       recurring = @family.recurring_transactions.create!(
@@ -826,7 +826,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
       )
     end
 
-    travel_to Date.new(2026, 4, 10) do
+    travel_to(Date.new(2026, 4, 10)) do
       assert_difference -> { @family.recurring_transactions.count }, 1 do
         @identifier.identify_recurring_patterns
       end
@@ -1238,7 +1238,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     # -- Recognition reach: cadences beyond the plain month ---
 
     test "recognizes a weekly cadence and schedules the series weekly" do
-      travel_to Date.new(2026, 6, 20) do
+      travel_to(Date.new(2026, 6, 20)) do
         account = @family.accounts.first
         fridays = [ Date.new(2026, 5, 29), Date.new(2026, 6, 5), Date.new(2026, 6, 12), Date.new(2026, 6, 19) ]
         create_entries_on(fridays, account: account, name: "Weekly Lawn Service", amount: 40)
@@ -1258,7 +1258,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     end
 
     test "recognizes a biweekly cadence and schedules every other week" do
-      travel_to Date.new(2026, 6, 20) do
+      travel_to(Date.new(2026, 6, 20)) do
         account = @family.accounts.first
         paydates = [ Date.new(2026, 5, 1), Date.new(2026, 5, 15), Date.new(2026, 5, 29), Date.new(2026, 6, 12) ]
         create_entries_on(paydates, account: account, name: "Cleaning Service", amount: 61.05)
@@ -1276,7 +1276,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     end
 
     test "recognizes a quarterly cadence from three months of silence between charges" do
-      travel_to Date.new(2026, 10, 25) do
+      travel_to(Date.new(2026, 10, 25)) do
         account = @family.accounts.first
         quarters = [ Date.new(2026, 1, 15), Date.new(2026, 4, 15), Date.new(2026, 7, 15), Date.new(2026, 10, 15) ]
         create_entries_on(quarters, account: account, name: "Quarterly Dues", amount: 250)
@@ -1294,7 +1294,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     end
 
     test "recognizes an annual cadence from two year-anniversary charges" do
-      travel_to Date.new(2026, 9, 25) do
+      travel_to(Date.new(2026, 9, 25)) do
         account = @family.accounts.first
         create_entries_on([ Date.new(2025, 9, 1), Date.new(2026, 9, 1) ],
                           account: account, name: "Annual Membership RENEWAL", amount: 120)
@@ -1313,7 +1313,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     end
 
     test "two charges seasons apart are left alone" do
-      travel_to Date.new(2026, 9, 25) do
+      travel_to(Date.new(2026, 9, 25)) do
         account = @family.accounts.first
         create_entries_on([ Date.new(2026, 2, 1), Date.new(2026, 9, 1) ],
                           account: account, name: "Seasonal Rent Installment", amount: 800)
@@ -1325,7 +1325,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
     end
 
     test "a monthly charge interrupted once still reads as monthly" do
-      travel_to Date.new(2026, 6, 20) do
+      travel_to(Date.new(2026, 6, 20)) do
         account = @family.accounts.first
         create_entries_on(
           [ Date.new(2026, 2, 15), Date.new(2026, 3, 15), Date.new(2026, 5, 15), Date.new(2026, 6, 15) ],
@@ -1347,7 +1347,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
       account = @family.accounts.first
 
       # Detection first discovers the old price as a suggestion.
-      travel_to Date.new(2026, 5, 10) do
+      travel_to(Date.new(2026, 5, 10)) do
         create_entries_on(
           [ Date.new(2026, 2, 6), Date.new(2026, 3, 6), Date.new(2026, 4, 6) ],
           account: account, name: "Streaming Co", amount: 9.99
@@ -1362,7 +1362,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
 
       # The price clearly rises and the old cluster goes quiet: one obligation,
       # one month-anchored schedule, a new amount -- not a second series.
-      travel_to Date.new(2026, 6, 20) do
+      travel_to(Date.new(2026, 6, 20)) do
         create_entries_on(
           [ Date.new(2026, 4, 7), Date.new(2026, 5, 7), Date.new(2026, 6, 7) ],
           account: account, name: "Streaming Co", amount: 12.99
@@ -1397,7 +1397,7 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
         bill_type: "subscription"
       )
 
-      travel_to Date.new(2026, 6, 20) do
+      travel_to(Date.new(2026, 6, 20)) do
         create_entries_on(
           [ Date.new(2026, 4, 9), Date.new(2026, 5, 8), Date.new(2026, 6, 9) ],
           account: account, name: "Streaming Co", amount: 12.99
@@ -1417,5 +1417,253 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
         assert_equal 9.99, price_change.previous_amount
         assert_equal Date.new(2026, 4, 9), price_change.effective_on
       end
+    end
+
+    # --- Recognition hardening: real-life posting drift and raw labels ---
+
+    test "recognizes the diagnosed drift-heavy monthly series as one suggestion" do
+      account = @family.accounts.first
+      dates = [
+        Date.new(2025, 5, 30), Date.new(2025, 7, 2), Date.new(2025, 8, 1),
+        Date.new(2025, 9, 1), Date.new(2025, 10, 2), Date.new(2025, 11, 1),
+        Date.new(2025, 12, 2),
+        # January skipped entirely: one missed month inside an otherwise
+        # monthly run (the 61-day gap stays inside the monthly skip bound).
+        Date.new(2026, 2, 1),
+        Date.new(2026, 3, 4), Date.new(2026, 4, 3), Date.new(2026, 5, 5)
+      ]
+      amounts = [ 14.99, 15.10, 14.97, 15.20, 14.95, 15.30, 15.05, 14.90, 15.22, 15.12, 15.02 ]
+      dates.each_with_index do |date, i|
+        account.entries.create!(
+          date: date, amount: amounts[i], currency: "USD", name: "STREAMING CO",
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+
+      # 11 occurrences, ~31-day gaps (median), day-of-month spread 5, one
+      # missed month, amounts in band: the exact shape the strict 2-day
+      # monthly window rejected wholesale. The day-of-month values cluster
+      # around 1-5 across the month-end wrap (30th vs. 3rd is 3-4 days on
+      # the circular calendar -- weeks around month end, not scattered).
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 6, 10)) { @identifier.identify_recurring_patterns }
+      end
+
+      series = @family.recurring_transactions.sole
+      assert series.suggested?, "detection must not auto-activate the series"
+      assert_includes 1..5, series.expected_day_of_month
+      assert_equal 11, series.occurrence_count
+      assert_equal Date.new(2026, 5, 5), series.last_occurrence_date
+      assert_in_delta 14.9, series.expected_amount_avg, 0.6
+      assert_operator series.expected_amount_max - series.expected_amount_min, :<=, 0.5,
+        "a 1-2% amount drift stays one cluster"
+    end
+
+    test "recognizes a weekend-shifted monthly charge due Saturday posted Tuesday" do
+      account = @family.accounts.first
+      # Due on the last Saturday of each month; posts the following Tuesday
+      # when the bank pushes weekend due dates into the next business day.
+      # The strict 2-day window rejected the Sat→Tue shift (+4 on the circle
+      # across the month-end wrap), the detection window accepts it.
+      create_entries_on(
+        [ Date.new(2025, 12, 2), Date.new(2025, 12, 30), Date.new(2026, 2, 3), Date.new(2026, 3, 3) ],
+        account: account, name: "Car Insurance Co", amount: 88.00
+      )
+
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 3, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      series = @family.recurring_transactions.sole
+      assert series.suggested?
+      assert_includes [ 1, 2, 3, 30 ], series.expected_day_of_month,
+        "day must land near the 2-3 of the month it was due near month end, not mid-month"
+    end
+
+    test "raw Spotify labels with tokens and TERMI[N]A suffixes cluster as one series" do
+      account = @family.accounts.first
+      labels = [
+        "SPOTIFY NV TECHN BR0372 14,99 EUR CNF 4711/TERMINA A",
+        "SPOTIFY NV TECHN BR0372 14,99 EUR CNF 4712/TERMINA B",
+        "SPOTIFY NV TECHN BR0372 15,05 EUR CNF 0912/TERMINA B",
+        "Spotify NV TECHN BR0372 14,99 EUR CNF 3390/TERMINA A"
+      ]
+      dates = [ Date.new(2026, 1, 5), Date.new(2026, 2, 5), Date.new(2026, 3, 5), Date.new(2026, 4, 5) ]
+      labels.each_with_index do |label, i|
+        account.entries.create!(
+          date: dates[i], amount: 14.99, currency: "EUR", name: label,
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 4, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      series = @family.recurring_transactions.sole
+      assert series.suggested?
+      assert_equal 4, series.occurrence_count
+      # The suggestion names the payee from the raw label, not from the
+      # clustering key: the most recent occurrence's label.
+      assert_equal "Spotify NV TECHN BR0372 14,99 EUR CNF 3390/TERMINA A", series.name
+    end
+
+    test "PayPal masks and a last-four number never split the Apple subscription" do
+      account = @family.accounts.first
+      labels = [
+        "PAYPAL *APPLE 1234",
+        "PAYPAL *APPLE 7301",
+        "PAYPAL *APPLE 4321",
+        "PAYPAL *APPLE x1234"
+      ]
+      dates = [ Date.new(2026, 1, 8), Date.new(2026, 2, 8), Date.new(2026, 3, 8), Date.new(2026, 4, 8) ]
+      labels.each_with_index do |label, i|
+        account.entries.create!(
+          date: dates[i], amount: 3.99, currency: "USD", name: label,
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 4, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      assert_equal 1, @family.recurring_transactions.count
+      assert @family.recurring_transactions.sole.suggested?
+    end
+
+    test "reference tokens in two label spellings still cluster with NetFlix" do
+      account = @family.accounts.first
+      labels = [
+        "NETFLIX INC REF 8823912",
+        "NETFLIX INC REFERENCE 993218",
+        "NETFLIX INC Ref #0013332881"
+      ]
+      dates = [ Date.new(2026, 1, 12), Date.new(2026, 2, 12), Date.new(2026, 3, 12) ]
+      labels.each_with_index do |label, i|
+        account.entries.create!(
+          date: dates[i], amount: 17.99, currency: "USD", name: label,
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 3, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      assert_equal 1, @family.recurring_transactions.count
+    end
+
+    test "a usage-billed phone plan reads as one series despite amounts past the 7.5% band" do
+      account = @family.accounts.first
+      dates = [ Date.new(2026, 1, 3), Date.new(2026, 2, 3), Date.new(2026, 3, 3),
+               Date.new(2026, 4, 3), Date.new(2026, 5, 3), Date.new(2026, 6, 3) ]
+      amounts = [ 45.88, 52.34, 61.70, 48.29, 55.67, 68.99 ]
+
+      dates.each_with_index do |date, i|
+        account.entries.create!(
+          date: date, amount: amounts[i], currency: "USD", name: "T-Mobile Unlimited",
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+
+      # Tight days, monthly cadence, six charges: the exact usage-billed shape
+      # the strict amount bands split in singleton clusters.
+      assert_difference -> { @family.recurring_transactions.count }, 1 do
+        travel_to(Date.new(2026, 6, 20)) { @identifier.identify_recurring_patterns }
+      end
+
+      series = @family.recurring_transactions.sole
+      assert series.suggested?
+      # The usage spike in June splits off its own amount heap: the surviving
+      # band carries the first five charges, the suggestion prices the series
+      # on what the band saw.
+      assert_equal 5, series.occurrence_count
+      assert_equal 45.88, series.expected_amount_min
+      assert_equal 61.70, series.expected_amount_max
+      assert_equal 55.67, series.amount, "the newest in-band charge is the price carried"
+    end
+
+    test "a usage-billed series with no fresh group charge stays dead" do
+      account = @family.accounts.first
+      dates = [ Date.new(2026, 1, 3), Date.new(2026, 2, 3), Date.new(2026, 3, 3),
+               Date.new(2026, 4, 3), Date.new(2026, 5, 3) ]
+      amounts = [ 45.88, 52.34, 61.70, 48.29, 55.67 ]
+
+      dates.each_with_index do |date, i|
+        account.entries.create!(
+          date: date, amount: amounts[i], currency: "USD", name: "T-Mobile Unlimited",
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+
+      # The whole group went quiet after May 3: 48 days before the travel
+      # date. Liveness anchored on the group's own newest charge still
+      # rejects it -- the liveness floor follows the money, not the gate.
+      assert_no_difference -> { @family.recurring_transactions.count } do
+        travel_to(Date.new(2026, 6, 20)) { @identifier.identify_recurring_patterns }
+      end
+    end
+
+    test "cluster_label removes noise tokens and keyed Unicode without an LLM" do
+      keys = [
+        "SPOTIFY NV TECHN BR0372 14,99 EUR CNF 4711/TERMINA A",
+        "Spotify NV TECHN BR0372  14,99 EUR CNF 4712/TERMINA B",
+        "Spotify NV TECHN BR0372 14,99 EUR CNF 4713/\"TERMINA A"
+      ].map { |label| @identifier.send(:cluster_label, label, on: Date.new(2026, 1, 5)) }
+
+      assert_operator keys.uniq.size, :==, 1, "noise-only label differences must collapse to one key"
+      assert_equal "spotify nv techn br0372 /", keys.first
+
+      # Sanity: clean labels round-trip through the map without damage.
+      assert_equal("city water", @identifier.send(:cluster_label, "City Water"))
+    end
+
+    test "detection day tolerance widens only with cadence evidence and never for weekly series" do
+      # A strictly weekly series decides by weekday long before month-anchored
+      # day checks vote -- the widened window can only be applied by a
+      # cadence branch the gaps themselves already chose.
+      weekly = @identifier.send(:detection_day_tolerance, :weekly, [ 7, 7, 7 ])
+      assert_equal RecurringTransaction::Schedule::DAY_MATCH_TOLERANCE, weekly
+
+      monthly_core = @identifier.send(:detection_day_tolerance, :monthly, [ 30, 31, 33, 34, 29 ])
+      assert_equal RecurringTransaction::Identifier::DETECTION_DAY_TOLERANCE, monthly_core
+
+      # A burst of same-week purchases whose median gap is not monthly-band
+      # keeps the strict window: a weekly run can never be loosed into one.
+      burst = @identifier.send(:detection_day_tolerance, :monthly, [ 7, 28, 7, 7 ])
+      assert_equal RecurringTransaction::Schedule::DAY_MATCH_TOLERANCE, burst
+    end
+
+    test "one-off purchases still never read as a subscription" do
+      account = @family.accounts.first
+      # Days wide apart, gaps far outside every cadence band.
+      create_entries_on(
+        [ Date.new(2026, 1, 5), Date.new(2026, 2, 20), Date.new(2026, 4, 1) ],
+        account: account, name: "BIG GADGET STORE", amount: 199.99
+      )
+
+      assert_no_difference -> { @family.recurring_transactions.count } do
+        travel_to(Date.new(2026, 4, 10)) { @identifier.identify_recurring_patterns }
+      end
+
+      assert_empty @identifier.candidate_patterns(sign: :outflow)
+    end
+
+    test "a same-month double purchase with another month's stray charge is rejected" do
+      account = @family.accounts.first
+      # Two purchases a couple of days apart inside one month, then one
+      # month later: gaps (2 days, 72 days) hit no cadence core band and the
+      # stray day is outside every widened window.
+      create_entries_on(
+        [ Date.new(2026, 1, 5), Date.new(2026, 1, 7), Date.new(2026, 3, 20) ],
+        account: account, name: "REPEAT SIXTEEN", amount: 16.00
+      )
+
+      assert_no_difference -> { @family.recurring_transactions.count } do
+        travel_to(Date.new(2026, 4, 10)) { @identifier.identify_recurring_patterns }
+      end
+
+      assert_empty @identifier.candidate_patterns(sign: :outflow, min_occurrences: 2)
     end
 end
