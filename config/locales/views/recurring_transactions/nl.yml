@@ -208,6 +208,7 @@ nl:
       ended: "Genegeerd"
     suggested:
       title: "Mogelijke nieuwe vaste lasten"
+      detected: "Automatisch gedetecteerd"
       seen_count:
         one: "één keer gezien"
         other: "%{count} keer gezien"

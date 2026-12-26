@@ -196,6 +196,7 @@ ca:
     confirm_delete_income: Vols eliminar %{name} com a ingrés? Les teves transaccions es queden exactament com estan. Això només elimina l'ingrés i la seva periodicitat.
     suggested:
       title: Possibles factures noves
+      detected: "Detectat automàticament"
       seen_count:
         one: vist un cop
         other: vist %{count} cops

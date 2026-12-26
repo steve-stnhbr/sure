@@ -204,6 +204,7 @@ pl:
         one: widziano raz
         other: widziano %{count} razy
       title: Możliwe nowe rachunki
+      detected: "Wykryto automatycznie"
     suggested_income:
       confirm: Dodaj przychód
       dismiss: To nie przychód

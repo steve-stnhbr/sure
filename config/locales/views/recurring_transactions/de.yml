@@ -237,6 +237,7 @@ de:
     already_covered: "Diese Transaktion passt bereits zu einer wiederkehrenden Transaktion"
     suggested:
       title: "Mögliche neue Rechnungen"
+      detected: "Erkannt automatisch"
       seen_count:
         one: "einmal gesehen"
         other: "%{count}-mal gesehen"

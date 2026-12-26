@@ -1222,4 +1222,200 @@ class RecurringTransaction::IdentifierTest < ActiveSupport::TestCase
         raise "fixture produced a manual series" if series.manual?
       end
     end
+
+    def create_entries_on(dates, account:, name:, amount:)
+      dates.each do |date|
+        account.entries.create!(
+          date: date,
+          amount: amount,
+          currency: "USD",
+          name: name,
+          entryable: Transaction.create!(category: categories(:food_and_drink))
+        )
+      end
+    end
+
+    # -- Recognition reach: cadences beyond the plain month ---
+
+    test "recognizes a weekly cadence and schedules the series weekly" do
+      travel_to Date.new(2026, 6, 20) do
+        account = @family.accounts.first
+        fridays = [ Date.new(2026, 5, 29), Date.new(2026, 6, 5), Date.new(2026, 6, 12), Date.new(2026, 6, 19) ]
+        create_entries_on(fridays, account: account, name: "Weekly Lawn Service", amount: 40)
+
+        assert_difference -> { @family.recurring_transactions.count }, 1 do
+          @identifier.identify_recurring_patterns
+        end
+
+        series = @family.recurring_transactions.find_by(name: "Weekly Lawn Service")
+        assert series.suggested?
+        rule = series.recurrence_rules.first
+        assert_equal "weekly", rule.frequency
+        assert_equal 1, rule.interval
+        assert_equal 5, rule.weekday, "the series must anchor on Friday, not on a day of the month"
+        assert_equal Date.new(2026, 6, 26), series.next_expected_date
+      end
+    end
+
+    test "recognizes a biweekly cadence and schedules every other week" do
+      travel_to Date.new(2026, 6, 20) do
+        account = @family.accounts.first
+        paydates = [ Date.new(2026, 5, 1), Date.new(2026, 5, 15), Date.new(2026, 5, 29), Date.new(2026, 6, 12) ]
+        create_entries_on(paydates, account: account, name: "Cleaning Service", amount: 61.05)
+
+        assert_difference -> { @family.recurring_transactions.count }, 1 do
+          @identifier.identify_recurring_patterns
+        end
+
+        series = @family.recurring_transactions.find_by(name: "Cleaning Service")
+        rule = series.recurrence_rules.first
+        assert_equal "weekly", rule.frequency
+        assert_equal 2, rule.interval, "biweekly cadence means every other week"
+        assert_equal Date.new(2026, 6, 26), series.next_expected_date
+      end
+    end
+
+    test "recognizes a quarterly cadence from three months of silence between charges" do
+      travel_to Date.new(2026, 10, 25) do
+        account = @family.accounts.first
+        quarters = [ Date.new(2026, 1, 15), Date.new(2026, 4, 15), Date.new(2026, 7, 15), Date.new(2026, 10, 15) ]
+        create_entries_on(quarters, account: account, name: "Quarterly Dues", amount: 250)
+
+        assert_difference -> { @family.recurring_transactions.count }, 1 do
+          @identifier.identify_recurring_patterns
+        end
+
+        series = @family.recurring_transactions.find_by(name: "Quarterly Dues")
+        rule = series.recurrence_rules.first
+        assert_equal "monthly", rule.frequency
+        assert_equal 3, rule.interval, "quarterly cadence means every third month"
+        assert_equal Date.new(2027, 1, 15), series.next_expected_date
+      end
+    end
+
+    test "recognizes an annual cadence from two year-anniversary charges" do
+      travel_to Date.new(2026, 9, 25) do
+        account = @family.accounts.first
+        create_entries_on([ Date.new(2025, 9, 1), Date.new(2026, 9, 1) ],
+                          account: account, name: "Annual Membership RENEWAL", amount: 120)
+
+        assert_difference -> { @family.recurring_transactions.count }, 1 do
+          @identifier.identify_recurring_patterns
+        end
+
+        series = @family.recurring_transactions.find_by(name: "Annual Membership RENEWAL")
+        rule = series.recurrence_rules.first
+        assert_equal "yearly", rule.frequency
+        assert_equal 9, rule.month_of_year
+        assert_equal 1, rule.day_of_month
+        assert_equal Date.new(2027, 9, 1), series.next_expected_date
+      end
+    end
+
+    test "two charges seasons apart are left alone" do
+      travel_to Date.new(2026, 9, 25) do
+        account = @family.accounts.first
+        create_entries_on([ Date.new(2026, 2, 1), Date.new(2026, 9, 1) ],
+                          account: account, name: "Seasonal Rent Installment", amount: 800)
+
+        assert_no_difference -> { @family.recurring_transactions.count } do
+          @identifier.identify_recurring_patterns
+        end
+      end
+    end
+
+    test "a monthly charge interrupted once still reads as monthly" do
+      travel_to Date.new(2026, 6, 20) do
+        account = @family.accounts.first
+        create_entries_on(
+          [ Date.new(2026, 2, 15), Date.new(2026, 3, 15), Date.new(2026, 5, 15), Date.new(2026, 6, 15) ],
+          account: account, name: "Streaming Co", amount: 9.99
+        )
+
+        assert_difference -> { @family.recurring_transactions.count }, 1 do
+          @identifier.identify_recurring_patterns
+        end
+
+        series = @family.recurring_transactions.find_by(name: "Streaming Co")
+        assert series.suggested?
+        assert_equal 15, series.expected_day_of_month, "an interrupted month must not bleach the series to a gap cadence"
+        assert_equal Date.new(2026, 7, 15), series.next_expected_date
+      end
+    end
+
+    test "a clear price rise is absorbed into the detected series it replaced" do
+      account = @family.accounts.first
+
+      # Detection first discovers the old price as a suggestion.
+      travel_to Date.new(2026, 5, 10) do
+        create_entries_on(
+          [ Date.new(2026, 2, 6), Date.new(2026, 3, 6), Date.new(2026, 4, 6) ],
+          account: account, name: "Streaming Co", amount: 9.99
+        )
+        assert_difference -> { @family.recurring_transactions.count }, 1 do
+          @identifier.identify_recurring_patterns
+        end
+      end
+
+      series = @family.recurring_transactions.find_by(name: "Streaming Co")
+      assert series.suggested?
+
+      # The price clearly rises and the old cluster goes quiet: one obligation,
+      # one month-anchored schedule, a new amount -- not a second series.
+      travel_to Date.new(2026, 6, 20) do
+        create_entries_on(
+          [ Date.new(2026, 4, 7), Date.new(2026, 5, 7), Date.new(2026, 6, 7) ],
+          account: account, name: "Streaming Co", amount: 12.99
+        )
+        assert_no_difference -> { @family.recurring_transactions.count },
+          "absorbing a price rise must not fork a suggestion" do
+          @identifier.identify_recurring_patterns
+        end
+
+        series.reload
+        assert series.suggested?
+        assert_equal 12.99, series.amount
+        assert_empty series.recurring_price_changes, "an unaccepted series has nothing to record a change against yet"
+        assert_equal Date.new(2026, 6, 7), series.last_occurrence_date
+        assert_equal Date.new(2026, 7, 7), series.next_expected_date
+      end
+    end
+
+    test "absorbing a price rise records it against an accepted series" do
+      account = @family.accounts.first
+      series = @family.recurring_transactions.create!(
+        account: account,
+        name: "Streaming Co",
+        amount: 9.99,
+        currency: "USD",
+        expected_day_of_month: 7,
+        last_occurrence_date: Date.new(2026, 4, 7),
+        next_expected_date: Date.new(2026, 5, 7),
+        occurrence_count: 3,
+        status: "active",
+        manual: false,
+        bill_type: "subscription"
+      )
+
+      travel_to Date.new(2026, 6, 20) do
+        create_entries_on(
+          [ Date.new(2026, 4, 9), Date.new(2026, 5, 8), Date.new(2026, 6, 9) ],
+          account: account, name: "Streaming Co", amount: 12.99
+        )
+
+        assert_no_difference -> { @family.recurring_transactions.count } do
+          @identifier.identify_recurring_patterns
+        end
+
+        series.reload
+        assert series.active?
+        assert_equal 12.99, series.amount
+        assert_equal Date.new(2026, 6, 9), series.last_occurrence_date
+        assert_equal Date.new(2026, 7, 9), series.next_expected_date
+        price_change = series.recurring_price_changes.sole
+        assert_equal 12.99, price_change.new_amount
+        assert_equal 9.99, price_change.previous_amount
+        assert_equal Date.new(2026, 4, 9), price_change.effective_on
+      end
+    end
 end

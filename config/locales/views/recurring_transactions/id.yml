@@ -230,6 +230,7 @@ id:
       ended: Ditutup
     suggested:
       title: Kemungkinan tagihan baru
+      detected: "Ditekćāji otomatis"
       seen_count:
         one: "terlihat 1 kali"
         other: "terlihat %{count} kali"

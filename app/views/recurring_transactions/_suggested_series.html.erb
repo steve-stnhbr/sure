@@ -36,6 +36,17 @@
         ) %>
       <% end %>
       <p class="text-sm font-medium text-primary @md:truncate"><%= suggestion.display_name %></p>
+      <%# Nothing reaches this queue except detection, so the badge names how
+          the recognition produced the row -- and therefore what accepting
+          commits. %>
+      <p class="flex items-center gap-2 mt-1">
+        <%= render DS::Pill.new(
+              label: t("recurring_transactions.suggested.detected"),
+              tone: :info,
+              marker: false,
+              icon: "sparkles"
+            ) %>
+      </p>
       <p class="text-xs text-secondary">
         <span class="privacy-sensitive"><%= format_money(suggestion.amount_money.abs) %></span>
         &middot; <%= frequency_label(suggestion) %>

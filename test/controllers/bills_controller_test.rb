@@ -1811,6 +1811,45 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Detection proposes, the user disposes: a subscription the recognizer
+  # found waits in the segment's review strip with one-click accept, and until
+  # then it is nothing -- not in the list, not in the rollup, not a linked
+  # row. Accept is exactly one click away, here, where the user saw it.
+  test "a detected subscription waits in a review strip until it is accepted" do
+    suggestion = create_suggested(name: "STREAMFLIX", account: accounts(:depository),
+                                  amount: 24.99, bill_type: "subscription")
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_match I18n.t("recurring_transactions.suggested.title"), response.body
+    assert_match "STREAMFLIX", response.body
+    assert_match I18n.t("recurring_transactions.suggested.detected"), response.body,
+      "the strip names how the row was produced"
+    suggestion_links = assert_select "a", text: "STREAMFLIX", count: 0
+    assert_empty suggestion_links, "a suggestion is not a subscription row until somebody accepts it"
+    assert_select "a[href=?]", confirm_recurring_transaction_path(suggestion),
+      text: I18n.t("recurring_transactions.suggested.confirm")
+    # Nothing countable has moved: no rollup to show, not even the card,
+    # while the suggestion sits unaccepted in the strip right above it.
+    assert_select "[data-testid=subscription-rollup]", count: 0
+
+    post confirm_recurring_transaction_path(suggestion)
+
+    assert_redirected_to recurring_transactions_path
+    assert suggestion.reload.active?
+
+    get bills_url(view: "subscriptions")
+
+    assert_response :success
+    assert_select("a", { text: "STREAMFLIX" }, "the desktop table links the accepted subscription by name")
+    assert_select("div[data-controller=clickable-row]", { text: /STREAMFLIX/ },
+                  "the phone list carries the accepted subscription too")
+    assert_select "[data-testid=subscription-rollup]" do
+      assert_select "p", text: "$24.99"
+    end
+  end
+
   # The badge tells the price direction: charges going up warn, prices going
   # down are good news. A series with no recent change says nothing.
   test "only a subscription with a recent price change carries a badge, coloured by direction" do
