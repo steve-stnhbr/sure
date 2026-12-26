@@ -916,6 +916,21 @@ class User < ApplicationRecord
     preferences&.dig("dashboard_section_layout", section_key, "col_span")
   end
 
+  # Free-grid coordinates (x, y, w, h) saved by the customize-mode drag grid,
+  # per widget: nil until the user first drags or resizes a card on the 2xl
+  # grid, where col_span keeps governing the layout. The update path
+  # deep-merges each widget's key, so writing these never touches the
+  # height preset or col_span.
+  def dashboard_section_grid(section_key)
+    return unless preferences
+
+    grid = preferences.dig("dashboard_section_layout", section_key)
+    return unless grid.is_a?(Hash)
+    return unless %w[x y w h].all? { |coord| grid[coord].is_a?(Integer) }
+
+    grid.slice("x", "y", "w", "h")
+  end
+
   # laid_out_order is the order the dashboard laid its widgets out in, which
   # also places widgets the saved order doesn't list yet.
   def update_dashboard_preferences(prefs, laid_out_order: nil)

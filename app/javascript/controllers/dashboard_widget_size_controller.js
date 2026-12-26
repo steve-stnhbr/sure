@@ -1,4 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
+import { gridRowsForPx } from "utils/dashboard_grid_layout";
 
 // Per-widget layout picker (mounted on the <details> menu). Optimistically applies
 // the choice for instant feedback, then persists it fire-and-forget — mirroring how
@@ -36,6 +37,8 @@ export default class extends Controller {
     this._markSelected(event.currentTarget);
     this.element.open = false;
     this._save({ height: preset });
+    // The 2xl customize grid is also live while this menu is open.
+    this._notifyGrid({ h: gridRowsForPx(Number(height)) });
   }
 
   selectWidth(event) {
@@ -47,8 +50,23 @@ export default class extends Controller {
     this._markSelected(event.currentTarget);
     this.element.open = false;
     this._save({ col_span: colSpan });
+    this._notifyGrid({ w: colSpan === "full" ? 12 : 6 });
     // Width change re-flows the grid; nudge dashboard-masonry to re-pack.
     window.dispatchEvent(new Event("resize"));
+  }
+
+  // The customize-mode drag grid eats widgets from the same dark corner of
+  // the screen as this menu, yet stores its own coordinates: tell it the
+  // choice and it applies the size to the live card instead of a reload.
+  _notifyGrid(delta) {
+    this.element
+      .closest("[data-controller~='dashboard-gridstack']")
+      ?.dispatchEvent(
+        new CustomEvent("dashboard-widget-size:layout", {
+          bubbles: true,
+          detail: { sectionKey: this.sectionKeyValue, ...delta },
+        }),
+      );
   }
 
   _section() {

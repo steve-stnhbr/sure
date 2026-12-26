@@ -429,7 +429,10 @@ export default class extends Controller {
     if (previousSibling && this.itemTargets.includes(previousSibling)) {
       this.element.insertBefore(section, previousSibling);
       this.keyboardFocusElement?.focus();
+      this.notifyReordered();
+      return true;
     }
+    return false;
   }
 
   moveDown(section) {
@@ -437,7 +440,17 @@ export default class extends Controller {
     if (nextSibling && this.itemTargets.includes(nextSibling)) {
       this.element.insertBefore(nextSibling, section);
       this.keyboardFocusElement?.focus();
+      this.notifyReordered();
+      return true;
     }
+    return false;
+  }
+
+  // A keyboard move changed the DOM order. Layouts that derive position
+  // from the DOM order (the customize dashboard's drag grid) listen for
+  // this; below 2xl the CSS grid already follows the order on its own.
+  notifyReordered() {
+    this.element.dispatchEvent(new Event("sortable:reordered"));
   }
 
   get itemSelector() {

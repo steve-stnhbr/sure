@@ -32,6 +32,21 @@ class PagesController < ApplicationController
   # dashboard widget.
   RECENT_TRANSACTIONS_LIMIT = 6
 
+  # Width floors and ceilings for the free-form 2xl customize grid. Half the
+  # grid (6 columns) is the smallest state every width-toggleable widget can
+  # reach today, so the two charts stay readable and keep their @md (28rem)
+  # @container tier in reach: at the 2xl breakpoint a 6-column card still
+  # clears 28rem, a 3-column card does not.
+  DASHBOARD_GRID_MIN_WIDTH = {
+    "net_worth_chart" => 6,
+    "spending_trend" => 6,
+    "cashflow_sankey" => 6
+  }.freeze
+  DASHBOARD_GRID_DEFAULT_MIN_WIDTH = 3
+  DASHBOARD_GRID_MAX_WIDTH = 12
+  DASHBOARD_GRID_CELL_HEIGHT = 92
+  DASHBOARD_GRID_CELL_MARGIN = 24
+
   # Query params that shape what the dashboard shows without being saved
   # anywhere. Customize mode, the period picker and each widget's own month
   # links and filter forms carry them along, so changing one control doesn't
@@ -433,6 +448,39 @@ class PagesController < ApplicationController
       end
 
       base.merge(col_span: col_span, height_preset: preset, height_px: DASHBOARD_HEIGHT_PRESETS.fetch(preset))
+    end
+
+    # gs-* attributes for a section's wrapper in the customize-mode 2xl grid.
+    # Saved grid coordinates take precedence; without them the width falls
+    # back to the col_span preference and GridStack auto-places each card
+    # (first free position, in DOM order). Only rendered while customizing,
+    # where the grid controller owns the layout above the 2xl breakpoint.
+    # Exposed to the dashboard view: the customize-mode grid reads it.
+    helper_method :dashboard_grid_item_attrs, :dashboard_grid_rows
+
+    def dashboard_grid_item_attrs(section)
+      key = section[:key]
+      saved = Current.user.dashboard_section_grid(key)
+      attrs = {
+        "gs-id" => key,
+        "gs-min-w" => DASHBOARD_GRID_MIN_WIDTH.fetch(key, DASHBOARD_GRID_DEFAULT_MIN_WIDTH),
+        "gs-max-w" => DASHBOARD_GRID_MAX_WIDTH
+      }
+      attrs["gs-min-h"] = dashboard_grid_rows(section[:layout][:min_height]) if section[:layout][:min_height].positive?
+
+      if saved
+        saved.each { |coord, value| attrs["gs-#{coord}"] = value }
+      else
+        attrs["gs-w"] = section[:layout][:col_span] == "full" ? DASHBOARD_GRID_MAX_WIDTH : 6
+      end
+      attrs
+    end
+
+    # The grid positions cards in rows of DASHBOARD_GRID_CELL_HEIGHT plus
+    # item margins, so a card's height maps onto whole rows, rounding up the
+    # same way the JS side does (utils/dashboard_grid_layout.mjs).
+    def dashboard_grid_rows(px)
+      ((px.to_f + DASHBOARD_GRID_CELL_MARGIN * 2) / DASHBOARD_GRID_CELL_HEIGHT).ceil
     end
 
     def github_provider

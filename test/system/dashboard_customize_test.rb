@@ -83,4 +83,110 @@ class DashboardCustomizeTest < ApplicationSystemTestCase
     assert_no_text "null"
     assert_nil page.evaluate_script("document.documentElement.dataset.orderRequests")
   end
+
+  test "customize mode maps widget sizes and saved coordinates onto the grid" do
+    sign_in @user
+    @user.update_dashboard_preferences({
+      "dashboard_two_column" => true,
+      "dashboard_section_layout" => {
+        "spending_trend" => { "x" => 6, "y" => 4, "w" => 6, "h" => 7 },
+        "net_worth_chart" => { "col_span" => "full" }
+      }
+    })
+
+    visit root_path(customize: true)
+
+    trend = find("[gs-id='spending_trend']")
+    assert_equal "6", trend["gs-x"]
+    assert_equal "4", trend["gs-y"]
+    assert_equal "6", trend["gs-w"]
+    assert_equal "7", trend["gs-h"]
+    assert_equal "6", trend["gs-min-w"]
+    assert_equal "12", trend["gs-max-w"]
+
+    # Charts keep the width their @md container tier needs (half the grid);
+    # other widgets may go as narrow as three columns.
+    assert_equal "6", find("[gs-id='net_worth_chart']")["gs-min-w"]
+    assert_equal "12", find("[gs-id='net_worth_chart']")["gs-w"]
+    assert_equal "3", find("[gs-id='outflows_donut']")["gs-min-w"]
+
+    # The Sankey carries a height floor (min_height 384px -> 5 rows).
+    assert_equal "5", find("[gs-id='cashflow_sankey']")["gs-min-h"]
+  end
+
+  test "a grid layout change saves the widget coordinates" do
+    sign_in @user
+    @user.update_dashboard_preferences({ "dashboard_two_column" => true })
+
+    visit root_path(customize: true)
+    page.current_window.resize_to(1600, 1000)
+    page.document.synchronize do
+      assert page.evaluate_script(<<~JS)
+        (() => {
+          const grid = document.querySelector("[data-controller~='dashboard-gridstack']");
+          return !!grid && !!grid.gridstack;
+        })()
+      JS
+    end
+
+    saved_client_layout = page.evaluate_script(<<~JS)
+      (() => {
+        const container = document.querySelector("[data-controller~='dashboard-gridstack']");
+        const controller = window.Stimulus.getControllerForElementAndIdentifier(container, "dashboard-gridstack");
+        const item = container.querySelector("[gs-id='outflows_donut']");
+        // A drag-style layout change; GridStack may repack y when the cell
+        // collides with another widget. The client saves whatever it lands on.
+        container.gridstack.update(item, { x: 3, y: 2, w: 9, h: 2 });
+        controller.saveNow();
+        const node = item.gridstackNode;
+        return { x: node.x, y: node.y, w: node.w, h: node.h };
+      })()
+    JS
+
+    # The requested width and height survive the packing step.
+    assert_equal 9, saved_client_layout["w"]
+    assert_equal 2, saved_client_layout["h"]
+
+    wait_until(timeout: 10) do
+      @user.reload.preferences.dig("dashboard_section_layout", "outflows_donut") == saved_client_layout
+    end
+  end
+
+  test "alt arrows resize the focused card and keep the layout" do
+    sign_in @user
+    @user.update_dashboard_preferences({ "dashboard_two_column" => true })
+
+    visit root_path(customize: true)
+    page.current_window.resize_to(1600, 1000)
+    page.document.synchronize do
+      assert page.evaluate_script(<<~JS)
+        (() => {
+          const grid = document.querySelector("[data-controller~='dashboard-gridstack']");
+          return !!grid && !!grid.gridstack;
+        })()
+      JS
+    end
+
+    item = find("[gs-id='outflows_donut']")
+    section = find("section[data-section-key='outflows_donut']")
+    before = item["gs-h"].to_i
+
+    section.click
+    section.send_keys([ :alt, :arrow_down ])
+
+    page.document.synchronize do
+      assert_equal (before + 1), item["gs-h"].to_i
+    end
+
+    page.evaluate_script(<<~JS)
+      (() => {
+        const container = document.querySelector("[data-controller~='dashboard-gridstack']");
+        const controller = window.Stimulus.getControllerForElementAndIdentifier(container, "dashboard-gridstack");
+        return controller.saveNow();
+      })()
+    JS
+
+    wait_until(timeout: 10) { @user.reload.preferences.dig("dashboard_section_layout", "outflows_donut", "h") == before + 1 }
+    assert_equal (before + 1), @user.reload.preferences.dig("dashboard_section_layout", "outflows_donut", "h")
+  end
 end
