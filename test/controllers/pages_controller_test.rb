@@ -15,6 +15,19 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
+  # The FI card only heads for saved plans, and rounds the projection's
+  # raw figures through Money#for_display, which rounds to the precision
+  # format actually prints. Money has no #round, so an un-rounded call there
+  # 500s the dashboard for anyone whose plan projects a figure.
+  test "dashboard shows the financial independence card from the saved retirement plan" do
+    IncomeStatement.any_instance.stubs(:median_expense).returns(BigDecimal("1000"))
+    IncomeStatement.any_instance.stubs(:median_income).returns(BigDecimal("3000"))
+    RetirementPlan.create!(user: @user, safe_withdrawal_rate: BigDecimal("0.04"))
+    get root_path
+    assert_response :ok
+    assert_select "#financial-independence", text: /\$300,000/
+  end
+
   test "balance sheet net cash saves the accounts the user picks, including none" do
     patch dashboard_preferences_path, params: {
       preferences: { net_cash_account_ids: [ "", accounts(:depository).id, accounts(:credit_card).id ] }

@@ -23,7 +23,7 @@
   <% else %>
     <%= render DS::Stat.new(
           label: t(".fi_number", rate: number_to_percentage(projection.safe_withdrawal_rate * 100, precision: 2, strip_insignificant_zeros: true)),
-          value: format_money(Money.new(projection.fi_number, currency).round),
+          value: format_money(Money.new(projection.fi_number, currency).for_display),
           hint: t(".fi_hint"),
           size: :xl
         ) %>
@@ -34,7 +34,7 @@
               label: t(".assets"),
               value_class: "font-medium privacy-sensitive text-primary"
             ) do |row| %>
-          <% row.with_value { format_money(Money.new(projection.current_assets, currency).round) } %>
+          <% row.with_value { format_money(Money.new(projection.current_assets, currency).for_display) } %>
         <% end %>
         <%= render DS::DetailRow.new(
               label: t(".savings_rate"),
