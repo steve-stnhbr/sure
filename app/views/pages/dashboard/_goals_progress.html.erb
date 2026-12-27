@@ -1,0 +1,48 @@
+<%# locals: (summary:) %>
+
+<%# The family's active goals and how far each one is: the amount counted
+    toward the target, the share that is of the target as a thin bar, and the
+    target itself. The rows and their order are the goals index's own, so the
+    card and the goals page never disagree on which goal needs money first. A
+    goal that has passed its target saturates at the full bar. Each goal keeps
+    its own currency: the amounts are the goal's, never a family-wide sum. %>
+<div id="goals-progress" class="px-4 pb-4 pt-2">
+  <div class="bg-container-inset rounded-xl p-1">
+    <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+      <p><%= t(".active") %></p>
+
+      <%= render DS::Link.new(
+            text: t(".see_all"),
+            href: goals_path,
+            variant: "ghost",
+            size: "sm",
+            frame: "_top",
+            class: "normal-case"
+          ) %>
+    </div>
+
+    <div class="shadow-border-xs rounded-lg bg-container text-sm">
+      <% summary.rows.each_with_index do |row, index| %>
+        <div class="<%= "border-t border-bordered" if index.positive? %> flex items-center justify-between gap-4 px-4 py-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-medium truncate"><%= row.name %></p>
+            <%# A goal off its pace, or a reserve below its floor, wants
+                attention; the bar turns amber for it, as on the goals page. %>
+            <div class="mt-1.5 h-1 rounded-full bg-container-inset overflow-hidden">
+              <div class="h-full rounded-full <%= row.needs_attention? ? "bg-warning" : "bg-inverse" %>" style="inline-size: <%= row.percent %>%"></div>
+            </div>
+          </div>
+          <p class="shrink-0 text-xs tabular-nums text-primary privacy-sensitive">
+            <%= format_money(row.amount_money) %><span class="text-subdued">/<%= format_money(row.target_money, precision: 0) %></span>
+          </p>
+        </div>
+      <% end %>
+
+      <% if summary.more_count.positive? %>
+        <div class="border-t border-bordered px-4 py-2 text-xs text-secondary">
+          <%= t(".more", count: summary.more_count) %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,66 @@
+<%# locals: (projection:) %>
+
+<%# The user's FIRE progress at a glance: the FI number (the portfolio that
+    would fund a year's living costs at the plan's withdrawal rate), how far
+    the tracked assets carry it, and the savings rate behind the trajectory.
+    The figures are the plan's own -- projected the same way the Plan page
+    projects them -- with a drill-through to the plan itself. %>
+<% currency = Current.family.currency %>
+<div id="financial-independence" class="px-4 pb-4 pt-2">
+  <% if projection.fi_number.nil? %>
+    <div class="flex items-center justify-between gap-4 py-2">
+      <p class="text-sm text-secondary"><%= t(".needs_costs") %></p>
+      <%= render DS::Link.new(
+            text: t(".see_plan"),
+            icon: "arrow-right",
+            variant: "ghost",
+            size: "sm",
+            href: retirement_plan_path,
+            frame: "_top",
+            class: "normal-case -ml-2"
+          ) %>
+    </div>
+  <% else %>
+    <%= render DS::Stat.new(
+          label: t(".fi_number", rate: number_to_percentage(projection.safe_withdrawal_rate * 100, precision: 2, strip_insignificant_zeros: true)),
+          value: format_money(Money.new(projection.fi_number, currency).round),
+          hint: t(".fi_hint"),
+          size: :xl
+        ) %>
+
+    <div class="mt-4 flex items-center justify-between gap-6">
+      <div class="min-w-0 flex-1 space-y-3">
+        <%= render DS::DetailRow.new(
+              label: t(".assets"),
+              value_class: "font-medium privacy-sensitive text-primary"
+            ) do |row| %>
+          <% row.with_value { format_money(Money.new(projection.current_assets, currency).round) } %>
+        <% end %>
+        <%= render DS::DetailRow.new(
+              label: t(".savings_rate"),
+              value_class: "font-medium privacy-sensitive text-primary"
+            ) do |row| %>
+          <% row.with_value { number_to_percentage(projection.effective_savings_rate * 100, precision: 1, strip_insignificant_zeros: true) } %>
+        <% end %>
+
+        <%= render DS::Link.new(
+              text: t(".see_plan"),
+              icon: "arrow-right",
+              variant: "ghost",
+              size: "sm",
+              href: retirement_plan_path,
+              frame: "_top",
+              class: "normal-case -ml-2"
+            ) %>
+      </div>
+
+      <%= render DS::ProgressRing.new(
+            percent: (projection.bar_progress * 100).floor,
+            size: 84,
+            stroke_width: 7,
+            tone: projection.financially_independent? ? :success : :neutral,
+            label: t(".progress_label")
+          ) %>
+    </div>
+  <% end %>
+</div>

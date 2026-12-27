@@ -153,6 +153,26 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "single", @user.reload.dashboard_section_width("cashflow_sankey")
   end
 
+  test "update_preferences persists a column count as the section width" do
+    patch "/dashboard/preferences", params: {
+      preferences: { dashboard_section_layout: { balance_sheet: { col_span: 8 } } }
+    }, as: :json
+
+    assert_response :ok
+    assert_equal 8, @user.reload.dashboard_section_width("balance_sheet")
+
+    # The width survives a round trip through the JSON preference store, where
+    # it can arrive as a string, and reaches the customize grid.
+    @user.update_dashboard_preferences({ "dashboard_two_column" => true })
+    patch "/dashboard/preferences", params: {
+      preferences: { dashboard_section_layout: { balance_sheet: { col_span: "4" } } }
+    }, as: :json
+
+    assert_response :ok
+    get root_path(customize: true)
+    assert_select "[gs-id='balance_sheet'][gs-w='4']", 1
+  end
+
   test "the Customize button is an icon named for screen readers" do
     get root_path
 
@@ -210,6 +230,27 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "every rendered dashboard card carries a stable testid" do
+    [
+      [ "subscription", "Netflix", 15.99, Date.current + 5 ],
+      [ "bill", "Village power", 85.00, Date.current + 2 ],
+      [ "income", "Monthly Pay", -3000.00, Date.current + 3 ]
+    ].each do |bill_type, name, amount, due_on|
+      series = @family.recurring_transactions.create!(
+        name: name, account: accounts(:depository), amount: amount, currency: "USD",
+        bill_type: bill_type, expected_day_of_month: due_on.day, anchor_date: due_on,
+        last_occurrence_date: due_on - 1.month, next_expected_date: due_on,
+        status: "active", manual: true
+      )
+      RecurringTransaction::OccurrenceGenerator.new(series).generate!
+    end
+    RetirementPlan.create!(
+      user: @user, mode: "fire", safe_withdrawal_rate: 0.04, expected_annual_return: 0.06,
+      inflation_rate: 0.025, end_age: 65, return_volatility: 0.12, success_target: 0.9
+    )
+    # The goals card sits behind the preview flag; the fixture family already
+    # has active goals, a current budget and uncategorized transactions.
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+
     get root_path
 
     assert_response :ok
@@ -380,7 +421,9 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "dashboard skips the data queries of hidden widgets" do
-    %w[cashflow_sankey outflows_donut cashflow_donut money_flow spending_trend].each { |key| @user.update_dashboard_section_hidden(key, true) }
+    # Every widget that reads the income statement, the budget card included:
+    # its free-to-spend figure is the current budget's own period totals.
+    %w[cashflow_sankey outflows_donut cashflow_donut money_flow spending_trend budget_status].each { |key| @user.update_dashboard_section_hidden(key, true) }
     IncomeStatement.any_instance.expects(:income_totals).never
     IncomeStatement.any_instance.expects(:expense_totals).never
     IncomeStatement.any_instance.expects(:net_category_totals).never
@@ -483,7 +526,14 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
       "investment_summary"  => { col_span: "single", grow: false, min_height: 0,   width_toggle: true },
       "net_worth_chart"     => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
       "balance_sheet"       => { col_span: "single", grow: false, min_height: 0,   width_toggle: true },
-      "recent_transactions" => { col_span: "single", grow: false, min_height: 0 }
+      "recent_transactions" => { col_span: "single", grow: false, min_height: 0 },
+      "subscriptions_summary"  => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+      "upcoming_bills"         => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+      "paycheck_plan"          => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+      "financial_independence" => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+      "goals_progress"         => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+      "budget_status"          => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+      "review_inbox"           => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
     }
 
     assert_equal expected, PagesController::DASHBOARD_SECTION_LAYOUTS
@@ -502,8 +552,10 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
   test "dashboard memoizes income statement period totals while rendering" do
     # The cash flow rings have their own month, so they legitimately build a
     # second period's totals; only the widgets sharing the dashboard period
-    # are under test here.
+    # are under test here. The budget card reads the current calendar month's
+    # budget, which is likewise its own period.
     @user.update_dashboard_section_hidden("cashflow_donut", true)
+    @user.update_dashboard_section_hidden("budget_status", true)
     income_statement = IncomeStatement.new(@family)
     IncomeStatement.stubs(:new).returns(income_statement)
 

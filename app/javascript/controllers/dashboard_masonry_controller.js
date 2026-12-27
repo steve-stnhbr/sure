@@ -73,7 +73,7 @@ export default class extends Controller {
       return;
     }
 
-    // The row gap is zeroed in masonry mode (2xl:gap-y-0). We reproduce a uniform
+    // The row gap is zeroed in masonry mode (min-[1210px]:gap-y-0). We reproduce a uniform
     // inter-card gap by padding each card's span with empty tracks equal to the
     // column gap. Integer row-spans over a non-zero row gap otherwise overshoot
     // by up to one gap's worth of slack, giving visibly uneven vertical gaps.

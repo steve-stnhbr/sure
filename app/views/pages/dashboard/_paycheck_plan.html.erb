@@ -1,0 +1,78 @@
+<%# locals: (plan:, currency:) %>
+
+<%# The next pay period's ledger: what lands, what must be paid inside the
+    window, and what the period keeps. The figures are the planner's own --
+    the same slices the paycheck page spreads into its timeline -- with a
+    drill-through to the full plan. Nothing here converts money: the planner
+    hands amounts already in the family currency.
+    A bridge period (bills before the next payday) is told the obligation it
+    carries and whether the cash on hand covers it, not a "remaining" the
+    window never had; that is the planner's own rule for bridge windows. %>
+<% period = plan.first %>
+<div id="paycheck-plan" class="px-4 pb-4 pt-2">
+  <%= render DS::Stat.new(
+        label: period.bridge? ? t(".bridge_label", to: l(period.ends_on, format: :short)) : t(".period_label", from: l(period.starts_on, format: :short), to: l(period.ends_on, format: :short)),
+        value: format_money(Money.new(period.bridge? ? period.obligation_total : period.remaining, currency)),
+        hint: period.bridge? ? t(".bridge_hint") : t(".period_hint"),
+        tone: period.short? ? :warning : :primary
+      ) %>
+
+  <div class="grid gap-3 sm:grid-cols-2 mt-3">
+    <% if period.bridge? %>
+      <%= render DS::DetailRow.new(
+            label: t(".cash_on_hand"),
+            value_class: "font-medium privacy-sensitive text-primary"
+          ) do |row| %>
+        <% row.with_value { period.cash_on_hand ? format_money(Money.new(period.cash_on_hand, currency)) : t(".unknown_cash") } %>
+      <% end %>
+    <% else %>
+      <%= render DS::DetailRow.new(
+            label: t(".income"),
+            value_class: "font-medium privacy-sensitive text-primary"
+          ) do |row| %>
+        <% row.with_value { format_money(Money.new(period.income, currency)) } %>
+      <% end %>
+    <% end %>
+    <%= render DS::DetailRow.new(
+          label: t(".obligations"),
+          value_class: "font-medium privacy-sensitive text-primary"
+        ) do |row| %>
+      <% row.with_value { format_money(Money.new(period.obligation_total, currency)) } %>
+    <% end %>
+  </div>
+
+  <% if period.items_due.any? %>
+    <div class="bg-container-inset rounded-xl p-1 mt-4">
+      <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+        <p><%= t(".due") %></p>
+
+        <%= render DS::Link.new(
+              text: t(".see_all"),
+              href: bills_path(view: "paycheck"),
+              variant: "ghost",
+              size: "sm",
+              frame: "_top",
+              class: "normal-case"
+            ) %>
+      </div>
+
+      <div class="shadow-border-xs rounded-lg bg-container text-sm">
+        <% period.items_due.first(4).each_with_index do |item, index| %>
+          <div class="<%= "border-t border-bordered" if index.positive? %> flex items-center justify-between gap-4 px-4 py-2">
+            <p class="min-w-0 font-medium truncate"><%= item.occurrence.recurring_transaction.name %></p>
+            <p class="shrink-0 text-secondary text-xs">
+              <%= l(item.occurrence.effective_due_on, format: :short) %>
+              <span class="font-medium text-primary privacy-sensitive"><%= format_money(Money.new(item.share, currency)) %></span>
+            </p>
+          </div>
+        <% end %>
+
+        <% if period.items_due.size > 4 %>
+          <div class="border-t border-bordered px-4 py-2 text-xs text-secondary">
+            <%= t(".more", count: period.items_due.size - 4) %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>

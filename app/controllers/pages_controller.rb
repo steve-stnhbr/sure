@@ -21,7 +21,23 @@ class PagesController < ApplicationController
     "investment_summary" => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
     "net_worth_chart"    => { col_span: "single", grow: true,  min_height: 208, width_toggle: true },
     "balance_sheet"      => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
-    "recent_transactions" => { col_span: "single", grow: false, min_height: 0 }
+    "recent_transactions" => { col_span: "single", grow: false, min_height: 0 },
+
+    # Compact summary cards, family-wide data in card form: the subscription
+    # total, the bills due soon, the next pay period's income plan, and the
+    # signed-in user's FIRE progress. All content-sized (no chart inside), so
+    # the existing masonry and grid sizing rules apply unchanged.
+    "subscriptions_summary"   => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "upcoming_bills"          => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "paycheck_plan"           => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "financial_independence"  => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+
+    # Plan summary cards: the active goals' progress, the current budget's
+    # free-to-spend remainder and the transactions still waiting for a
+    # category. Content-sized like the four above.
+    "goals_progress"          => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "budget_status"           => { col_span: "single", grow: false, min_height: 0, width_toggle: true },
+    "review_inbox"            => { col_span: "single", grow: false, min_height: 0, width_toggle: true }
   }.freeze
 
   # Number of consecutive months (ending at the selected month) shown as
@@ -32,20 +48,54 @@ class PagesController < ApplicationController
   # dashboard widget.
   RECENT_TRANSACTIONS_LIMIT = 6
 
-  # Width floors and ceilings for the free-form 2xl customize grid. Half the
-  # grid (6 columns) is the smallest state every width-toggleable widget can
-  # reach today, so the two charts stay readable and keep their @md (28rem)
-  # @container tier in reach: at the 2xl breakpoint a 6-column card still
-  # clears 28rem, a 3-column card does not.
+  # How far ahead the "upcoming_bills" dashboard widget looks, in days. The
+  # same window the browser-bill widgets of the mainstream finance apps carry
+  # (7-10 days); everything sooner is the horizon that matters for cash.
+  DASHBOARD_UPCOMING_BILLS_DAYS = 7
+
+  # Goals and uncategorized transactions listed in the "goals_progress" and
+  # "review_inbox" dashboard widgets.
+  DASHBOARD_GOALS_LIMIT = 4
+  DASHBOARD_REVIEW_INBOX_LIMIT = 5
+
+  # Width floors for the free-form desktop customize grid (the ceiling is
+  # DASHBOARD_GRID_MAX_WIDTH). The two charts and the Sankey cannot go
+  # narrower than half the grid (6 columns): that keeps them readable and
+  # keeps their @md (28rem) @container tier in reach, since at the 1210px
+  # breakpoint a 6-column card still clears 28rem and a narrower one does not.
+  # The summary cards stop at a third of the grid (4 columns).
   DASHBOARD_GRID_MIN_WIDTH = {
     "net_worth_chart" => 6,
     "spending_trend" => 6,
-    "cashflow_sankey" => 6
+    "cashflow_sankey" => 6,
+    "subscriptions_summary" => 4,
+    "upcoming_bills" => 4,
+    "paycheck_plan" => 4,
+    "financial_independence" => 4,
+    "goals_progress" => 4,
+    "budget_status" => 4,
+    "review_inbox" => 4
   }.freeze
   DASHBOARD_GRID_DEFAULT_MIN_WIDTH = 3
   DASHBOARD_GRID_MAX_WIDTH = 12
   DASHBOARD_GRID_CELL_HEIGHT = 92
   DASHBOARD_GRID_CELL_MARGIN = 24
+
+  # Widths a width-toggleable card can take in the desktop customize grid, as
+  # a share of DASHBOARD_GRID_MAX_WIDTH: a third, half, two thirds, the whole
+  # row. Saved as plain column counts, so a card also keeps a width it was
+  # dragged or keyboard-resized to that is not one of these.
+  DASHBOARD_GRID_WIDTH_PRESETS = {
+    "third" => 4,
+    "half" => 6,
+    "two_thirds" => 8,
+    "full" => 12
+  }.freeze
+
+  # Column widths implied by the "single" | "full" values the dashboard used
+  # to store for a card's width. Still written by the dashboard outside
+  # customize mode, and read wherever a saved width becomes columns.
+  DASHBOARD_GRID_LEGACY_WIDTHS = { "single" => 6, "full" => 12 }.freeze
 
   # Query params that shape what the dashboard shows without being saved
   # anywhere. Customize mode, the period picker and each widget's own month
@@ -312,6 +362,71 @@ class PagesController < ApplicationController
             visible: @accounts.any?,
             collapsible: true
           }
+        },
+        "subscriptions_summary" => -> {
+          subscriptions = dashboard_subscriptions
+          {
+            key: "subscriptions_summary",
+            title: "pages.dashboard.subscriptions_summary.title",
+            partial: "pages/dashboard/subscriptions_summary",
+            layout: section_layout("subscriptions_summary"),
+            locals: {
+              subscriptions: subscriptions,
+              analysis: subscriptions_analysis(subscriptions)
+            },
+            visible: subscriptions.any?,
+            collapsible: true
+          }
+        },
+        "upcoming_bills" => -> {
+          occurrences = dashboard_upcoming_bills
+          {
+            key: "upcoming_bills",
+            title: "pages.dashboard.upcoming_bills.title",
+            partial: "pages/dashboard/upcoming_bills",
+            layout: section_layout("upcoming_bills"),
+            locals: { occurrences: occurrences },
+            visible: occurrences.any?,
+            collapsible: true
+          }
+        },
+        "paycheck_plan" => -> {
+          plan = dashboard_paycheck_plan
+          {
+            key: "paycheck_plan",
+            title: "pages.dashboard.paycheck_plan.title",
+            partial: "pages/dashboard/paycheck_plan",
+            layout: section_layout("paycheck_plan"),
+            locals: { plan: plan, currency: Current.family.currency },
+            visible: plan.present?,
+            collapsible: true
+          }
+        },
+        "financial_independence" => -> {
+          projection = dashboard_retirement_projection
+          {
+            key: "financial_independence",
+            title: "pages.dashboard.financial_independence.title",
+            partial: "pages/dashboard/financial_independence",
+            layout: section_layout("financial_independence"),
+            locals: { projection: projection },
+            visible: projection.present?,
+            collapsible: true
+          }
+        },
+        "goals_progress" => -> { goals_progress_section },
+        "budget_status" => -> { budget_status_section },
+        "review_inbox" => -> {
+          entries = dashboard_review_entries
+          {
+            key: "review_inbox",
+            title: "pages.dashboard.review_inbox.title",
+            partial: "pages/dashboard/review_inbox",
+            layout: section_layout("review_inbox"),
+            locals: { entries: entries, more_count: dashboard_review_more_count(entries) },
+            visible: entries.any?,
+            collapsible: true
+          }
         }
       }
     end
@@ -323,10 +438,18 @@ class PagesController < ApplicationController
     # neither does the feed.
     def hidden_dashboard_section(key)
       return nil if key == "insights_feed" && !preview_features_enabled?
+      return nil if key == "goals_progress" && !preview_features_enabled?
 
       visible = case key
       when "investment_summary" then investment_summary_available?
       when "insights_feed" then Current.family.insights.visible.exists?
+      when "subscriptions_summary" then family_subscriptions_series.any?
+      when "upcoming_bills" then upcoming_bills_due_any?
+      when "paycheck_plan" then family_income_series.any?
+      when "financial_independence" then RetirementPlan.where(user: Current.user).exists?
+      when "goals_progress" then active_goals_exist?
+      when "budget_status" then current_budget_initialized?
+      when "review_inbox" then uncategorized_entries_exist?
       else @accounts.any?
       end
 
@@ -368,6 +491,173 @@ class PagesController < ApplicationController
         .limit(RECENT_TRANSACTIONS_LIMIT)
 
       Transaction::ActivitySecurityPreloader.new(entries).preload
+    end
+
+    # The series both the summary card and the hidden-panel check count: the
+    # confirmation both the bills page's subscriptions segment filters on (no
+    # ended series, no unaccepted suggestions), visible to the signed-in user
+    # like every bills surface — so the card's numbers and the page's rollup
+    # never disagree.
+    def family_subscriptions_series
+      Current.family.recurring_transactions
+        .accessible_by(Current.user)
+        .where(bill_type: "subscription")
+        .where.not(status: %i[ended suggested])
+    end
+
+    # The confirmed income the paycheck card needs to exist at all, hand-held
+    # by the paycheck page's own rule (suggestions never define paydays).
+    def family_income_series
+      Current.family.recurring_transactions
+        .accessible_by(Current.user)
+        .where(bill_type: "income")
+        .where.not(status: %i[suggested ended])
+    end
+
+    # The subscriptions the summary card lists: next-occurrence order, so the
+    # freshest series reads first; the price-change association rides along
+    # because the analysis' ranking reads it without an extra query.
+    def dashboard_subscriptions
+      family_subscriptions_series
+        .includes(:recurrence_rules, :recurring_price_changes)
+        .order(next_expected_date: :asc)
+        .to_a
+    end
+
+    # The card's numbers come from the subscriptions segment's analysis, so
+    # the same translation of series into monthly family-currency cost applies
+    # (unconvertible series count but do not sum).
+    def subscriptions_analysis(subscriptions)
+      RecurringTransaction::SubscriptionAnalysis.new(Current.family, subscriptions)
+    end
+
+    # The open bill occurrences due inside the card's window, in due-date
+    # order, restricted to series the signed-in user can see — the same
+    # population the bills overview lists, so your dashboard and the bills
+    # page never disagree on what is due.
+    def dashboard_upcoming_bills
+      series = Current.family.recurring_transactions.accessible_by(Current.user)
+      occurrences = RecurringOccurrence.open_bills_due(
+        Current.family,
+        Date.current..DASHBOARD_UPCOMING_BILLS_DAYS.days.from_now.to_date,
+        series: series
+      )
+      occurrences.sort_by(&:effective_due_on)
+    end
+
+    # One EXISTS, for the hidden-panel re-offer: the list itself is built by
+    # #dashboard_upcoming_bills, but the hidden panel runs for every dropped
+    # card, so it re-derives visibility without loading allocations and shares.
+    def upcoming_bills_due_any?
+      RecurringOccurrence.open_status.due_between(Date.current, DASHBOARD_UPCOMING_BILLS_DAYS.days.from_now.to_date)
+        .where(recurring_transaction: Current.family.recurring_transactions.bills.accessible_by(Current.user))
+        .exists?
+    end
+
+    # The next pay period the income plan covers. nil when the family has no
+    # confirmed income schedule, matching the paycheck page's "no plan" state
+    # rather than the card assuming one.
+    def dashboard_paycheck_plan
+      planner = RecurringTransaction::PaycheckPlanner.new(Current.family, user: Current.user)
+      planner.plan(periods_limit: 2).presence
+    end
+
+    # The signed-in user's FIRE figures, only when a saved plan exists: an
+    # unsaved row would answer the card with column defaults instead of
+    # decisions. Family accounts the user can see flow in through the plan's
+    # own funding links either way.
+    def dashboard_retirement_projection
+      plan = RetirementPlan.find_by(user: Current.user)
+      plan&.projection(as_of: Time.zone.today)
+    end
+
+    # Goals live behind the preview flag, so this card is left out of the
+    # section list entirely (like the insights feed) rather than rendered with
+    # `visible: false`: a reader who has not opted in would otherwise see a
+    # card that links to a page they cannot reach.
+    def goals_progress_section
+      return nil unless preview_features_enabled?
+
+      summary = dashboard_goals_summary
+      {
+        key: "goals_progress",
+        title: "pages.dashboard.goals_progress.title",
+        partial: "pages/dashboard/goals_progress",
+        layout: section_layout("goals_progress"),
+        locals: { summary: summary },
+        visible: summary.rows.any?,
+        collapsible: true
+      }
+    end
+
+    # Reads the current month's budget without ever creating one: the card
+    # shows a budget the user has set up and stays away otherwise.
+    def budget_status_section
+      budget = dashboard_current_budget
+      {
+        key: "budget_status",
+        title: "pages.dashboard.budget_status.title",
+        partial: "pages/dashboard/budget_status",
+        layout: section_layout("budget_status"),
+        locals: { summary: budget && Dashboard::BudgetSummary.new(budget) },
+        visible: budget.present?,
+        collapsible: true
+      }
+    end
+
+    # The active goals the savings-goals card lists, in the goals index's own
+    # display order (whatever needs money first, paused last).
+    def dashboard_goals_summary
+      Dashboard::GoalsSummary.new(Goal.active_prepared_for(Current.family), limit: DASHBOARD_GOALS_LIMIT)
+    end
+
+    def active_goals_exist?
+      Current.family.goals.where.not(state: %w[completed archived]).exists?
+    end
+
+    # The budget the signed-in user reads for the current month, only when one
+    # already exists and has been set up: `find_existing` is the read-only twin
+    # of the budget page's `find_or_bootstrap`, so a dashboard visit never
+    # bootstraps a budget row, its lines or a rollover.
+    def dashboard_current_budget
+      budget = Budget.find_existing(Current.family, start_date: Date.current.beginning_of_month, user: Current.user)
+      budget if budget&.initialized?
+    end
+
+    def current_budget_initialized?
+      Budget.find_existing(Current.family, start_date: Date.current.beginning_of_month, user: Current.user)
+        &.initialized? || false
+    end
+
+    # The uncategorized transactions the review card lists, newest first. The
+    # population is the one the transactions index's "Uncategorized" filter
+    # lists and its badge counts, so the card's "Review all" link lands on
+    # exactly these rows. Ordered on plain columns: the scope joins for a
+    # DISTINCT-friendly select, and Entry.reverse_chronological's CASE-based
+    # ordering is not in that select list (Postgres rejects the combination).
+    def dashboard_review_entries
+      Current.annotatable_entries
+        .uncategorized_transactions
+        .order(date: :desc, created_at: :desc)
+        .preload(entryable: :category)
+        .limit(DASHBOARD_REVIEW_INBOX_LIMIT)
+        .to_a
+    end
+
+    # The rows beyond the five the card lists; a second count only when the
+    # list was cut short, so the common case costs nothing extra.
+    def dashboard_review_more_count(entries)
+      return 0 if entries.size < DASHBOARD_REVIEW_INBOX_LIMIT
+
+      uncategorized_review_count - entries.size
+    end
+
+    def uncategorized_entries_exist?
+      uncategorized_review_count.positive?
+    end
+
+    def uncategorized_review_count
+      @uncategorized_review_count ||= Current.annotatable_entries.uncategorized_transactions.count
     end
 
     # Use IncomeStatement for all cashflow data (now includes categorized trades)
@@ -443,20 +733,39 @@ class PagesController < ApplicationController
 
       col_span = base[:col_span]
       if base[:width_toggle]
-        user_span = Current.user.dashboard_section_width(key)
-        col_span = user_span if %w[single full].include?(user_span)
+        col_span = Current.user.dashboard_section_width(key) || col_span
       end
+      width = section_grid_width(col_span)
 
-      base.merge(col_span: col_span, height_preset: preset, height_px: DASHBOARD_HEIGHT_PRESETS.fetch(preset))
+      base.merge(
+        col_span: col_span, grid_width: width,
+        height_preset: preset, height_px: DASHBOARD_HEIGHT_PRESETS.fetch(preset)
+      )
     end
 
-    # gs-* attributes for a section's wrapper in the customize-mode 2xl grid.
-    # Saved grid coordinates take precedence; without them the width falls
-    # back to the col_span preference and GridStack auto-places each card
-    # (first free position, in DOM order). Only rendered while customizing,
-    # where the grid controller owns the layout above the 2xl breakpoint.
+    # A saved width ("single" | "full", or a column count) as a number of
+    # customize-grid columns. Preferences arrive as JSON, so the column counts
+    # can be strings; unknown values fall back to half the grid.
+    def section_grid_width(col_span)
+      preset = DASHBOARD_GRID_LEGACY_WIDTHS[col_span] || col_span
+      width = Integer(preset, exception: false) || DASHBOARD_GRID_WIDTH_PRESETS.fetch("half")
+      width.clamp(1, DASHBOARD_GRID_MAX_WIDTH)
+    end
+
+    # Which of the four width presets a card's columns correspond to, or nil
+    # for a width it was dragged to that is none of them.
+    def section_width_preset(width)
+      DASHBOARD_GRID_WIDTH_PRESETS.invert[width]
+    end
+
+    # gs-* attributes for a section's wrapper in the customize-mode desktop
+    # grid. Saved grid coordinates take precedence; without them the width
+    # falls back to the saved width preference and GridStack auto-places each
+    # card (first free position, in DOM order). Only rendered while
+    # customizing, where the grid controller owns the layout above the
+    # 1210px breakpoint.
     # Exposed to the dashboard view: the customize-mode grid reads it.
-    helper_method :dashboard_grid_item_attrs, :dashboard_grid_rows
+    helper_method :dashboard_grid_item_attrs, :dashboard_grid_rows, :section_width_preset
 
     def dashboard_grid_item_attrs(section)
       key = section[:key]
@@ -471,7 +780,7 @@ class PagesController < ApplicationController
       if saved
         saved.each { |coord, value| attrs["gs-#{coord}"] = value }
       else
-        attrs["gs-w"] = section[:layout][:col_span] == "full" ? DASHBOARD_GRID_MAX_WIDTH : 6
+        attrs["gs-w"] = section[:layout][:grid_width]
       end
       attrs
     end

@@ -1,0 +1,43 @@
+<%# locals: (entries:, more_count:) %>
+
+<%# The latest transactions still waiting for a category, newest first. The
+    rows are the ones the transactions index's "Uncategorized" filter lists,
+    so "Review all" opens on exactly what this card counts. A transaction
+    here can be categorized from the drawer its name opens. %>
+<div id="review-inbox" class="px-4 pb-4 pt-2">
+  <div class="bg-container-inset rounded-xl p-1">
+    <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+      <p><%= t(".open_count", count: entries.size + more_count) %></p>
+
+      <%= render DS::Link.new(
+            text: t(".review_all"),
+            href: transactions_path(q: { categories: [ Category::UNCATEGORIZED_FILTER_VALUE ] }),
+            variant: "ghost",
+            size: "sm",
+            frame: "_top",
+            class: "normal-case"
+          ) %>
+    </div>
+
+    <div class="shadow-border-xs rounded-lg bg-container text-sm">
+      <% entries.each_with_index do |entry, index| %>
+        <div class="<%= "border-t border-bordered" if index.positive? %> flex items-center justify-between gap-4 px-4 py-2">
+          <p class="min-w-0 font-medium truncate"><%= entry.name %></p>
+          <p class="shrink-0 text-secondary text-xs">
+            <%= l(entry.date, format: :short) %>
+            <%# Outflows are stored positive and inflows negative; the
+                transactions list displays the negated figure, and so does
+                this card so an amount reads the same on both. %>
+            <span class="font-medium text-primary privacy-sensitive"><%= format_money(-entry.amount_money) %></span>
+          </p>
+        </div>
+      <% end %>
+
+      <% if more_count.positive? %>
+        <div class="border-t border-bordered px-4 py-2 text-xs text-secondary">
+          <%= t(".more", count: more_count) %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

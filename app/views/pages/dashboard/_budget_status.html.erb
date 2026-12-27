@@ -1,0 +1,68 @@
+<%# locals: (summary:) %>
+
+<%# Free to spend in the current month's budget. The remaining figure leads,
+    with the spent share as a bar beneath it and the budget it is measured
+    against beside it. Once spending has passed the budget there is no money
+    left to show, so the figure turns into the overspend. The figures come from
+    the budget page's own readers, so the card never disagrees with it. %>
+<div id="budget-status" class="px-4 pb-4 pt-2">
+  <div class="flex items-start justify-between gap-4">
+    <div class="min-w-0">
+      <% if summary.overspent? %>
+        <%= render DS::Stat.new(
+              label: t(".overspent_label", budgeted: format_money(summary.budgeted_money)),
+              value: format_money(summary.overspent_money),
+              hint: t(".overspent_hint", percent: summary.percent_spent),
+              tone: :warning
+            ) %>
+      <% else %>
+        <%= render DS::Stat.new(
+              label: t(".available_label"),
+              value: format_money(summary.available_money),
+              hint: t(".available_hint", budgeted: format_money(summary.budgeted_money)),
+              tone: :primary
+            ) %>
+      <% end %>
+    </div>
+
+    <%= render DS::Link.new(
+          text: t(".see_all"),
+          href: budget_path(summary.budget),
+          variant: "ghost",
+          size: "sm",
+          frame: "_top",
+          class: "normal-case shrink-0 mt-4"
+        ) %>
+  </div>
+
+  <div class="mt-3 h-1.5 rounded-full bg-container-inset overflow-hidden"
+       role="progressbar" aria-label="<%= t(".spent_bar_label") %>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= summary.percent_spent %>">
+    <%# The budget page fills its overspent bar destructively and its
+        on-track bar inversely, so the card's bar reads the same at a glance. %>
+    <div class="h-full rounded-full <%= { destructive: "bg-destructive", warning: "bg-warning" }.fetch(summary.tone, "bg-inverse") %>"
+         style="inline-size: <%= summary.bar_percent %>%"></div>
+  </div>
+  <p class="mt-1.5 flex justify-between text-xs">
+    <span class="text-secondary"><%= t(".spent", amount: format_money(summary.spent_money)) %></span>
+    <span class="text-secondary privacy-sensitive"><%= t(".of_budget", budgeted: format_money(summary.budgeted_money)) %></span>
+  </p>
+
+  <% if summary.top_rows.any? %>
+    <div class="bg-container-inset rounded-xl p-1 mt-4">
+      <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+        <p><%= t(".top_categories") %></p>
+      </div>
+
+      <div class="shadow-border-xs rounded-lg bg-container text-sm">
+        <% summary.top_rows.each_with_index do |row, index| %>
+          <div class="<%= "border-t border-bordered" if index.positive? %> flex items-center justify-between gap-4 px-4 py-2">
+            <p class="min-w-0 font-medium truncate"><%= row.name %></p>
+            <p class="shrink-0 text-xs tabular-nums text-primary privacy-sensitive">
+              <%= format_money(row.spent_money) %><span class="text-subdued">/<%= format_money(row.budgeted_money, precision: 0) %></span>
+            </p>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>
