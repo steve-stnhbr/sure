@@ -1,0 +1,41 @@
+<%# locals: (occurrences:) %>
+
+<%# The bills landing inside the card's horizon, in due-date order: every
+    open bill occurrence the signed-in user can see, with the amount still
+    unpaid after any confirmed payments toward it. The same population the
+    bills overview lists, so your dashboard and the bills page never
+    disagree on what is due. %>
+<div id="upcoming-bills" class="px-4 pb-4 pt-2">
+  <div class="bg-container-inset rounded-xl p-1">
+    <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+      <p><%= t(".due_in", days: PagesController::DASHBOARD_UPCOMING_BILLS_DAYS) %></p>
+
+      <%= render DS::Link.new(
+            text: t(".see_all"),
+            href: bills_path,
+            variant: "ghost",
+            size: "sm",
+            frame: "_top",
+            class: "normal-case"
+          ) %>
+    </div>
+
+    <div class="shadow-border-xs rounded-lg bg-container text-sm">
+      <% occurrences.first(5).each_with_index do |occurrence, index| %>
+        <div class="<%= "border-t border-bordered" if index.positive? %> flex items-center justify-between gap-4 px-4 py-2">
+          <p class="min-w-0 font-medium truncate"><%= occurrence.recurring_transaction.name %></p>
+          <p class="shrink-0 text-secondary text-xs">
+            <%= l(occurrence.effective_due_on, format: :short) %>
+            <span class="font-medium text-primary privacy-sensitive"><%= format_money(occurrence.remaining_amount_money) %></span>
+          </p>
+        </div>
+      <% end %>
+
+      <% if occurrences.size > 5 %>
+        <div class="border-t border-bordered px-4 py-2 text-xs text-secondary">
+          <%= t(".more", count: occurrences.size - 5) %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

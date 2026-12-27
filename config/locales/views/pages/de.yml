@@ -48,6 +48,63 @@ de:
         weight: Anteil
         expand_all: "Alle aufklappen"
         collapse_all: "Alle zuklappen"
+      subscriptions_summary:
+        title: "Abos"
+        monthly: "Abos-Kosten pro Monat"
+        series_count: "%{count} Abos"
+        top: "Höchste Kosten"
+        see_all: "Alle Abos"
+        unconvertible: "%{count} ohne Umrechnungskurs"
+      upcoming_bills:
+        title: "Nächste Rechnungen"
+        due_in: "Fällig in den nächsten %{days} Tagen"
+        see_all: "Alle Rechnungen"
+        more: "… und %{count} weitere"
+      paycheck_plan:
+        title: "Lohnplan"
+        period_label: "Zeitraum %{from} bis %{to}"
+        period_hint: "übrig nach Verpflichtung"
+        bridge_label: "Bis zum nächsten Gehaltstag (%{to})"
+        bridge_hint: "Verpflichtungen vor dem nächsten Gehaltstag"
+        cash_on_hand: "Verfügbares Guthaben"
+        unknown_cash: "unbekannt"
+        income: "Einnahmen"
+        obligations: "Verpflichtungen"
+        due: "Fällig"
+        more: "… und %{count} weitere"
+        see_all: "Vollständiger Lohnplan"
+      financial_independence:
+        title: "Finanzielle Unabhängigkeit"
+        fi_number: "FI-Ziel bei %{rate} Entnahme"
+        fi_hint: "Das Vermögen, das die jährlichen Lebenshaltungskosten bei der gewählten Entnahmequote tragen würde."
+        needs_costs: "Ohne jährliche Lebenshaltungskosten lässt sich das FI-Ziel nicht berechnen."
+        assets: "Aktuelles Vermögen"
+        savings_rate: "Sparquote"
+        see_plan: "Zum Plan"
+        progress_label: "FI-Ziel"
+      goals_progress:
+        title: "Sparziele"
+        active: "Aktive Ziele"
+        see_all: "Alle Ziele"
+        more: "… und %{count} weitere"
+      budget_status:
+        title: "Budget"
+        available_label: "Diesen Monat frei verfügbar"
+        available_hint: "von %{budgeted} budgetiert"
+        overspent_label: "Über Budget (%{budgeted} budgetiert)"
+        overspent_hint: "%{percent} % des Budgets ausgegeben"
+        spent_bar_label: "Anteil des Budgets ausgegeben"
+        spent: "%{amount} ausgegeben"
+        of_budget: "von %{budgeted}"
+        top_categories: "Top-Kategorien"
+        see_all: "Budget öffnen"
+      review_inbox:
+        title: "Zu prüfen"
+        open_count:
+          one: "1 ohne Kategorie"
+          other: "%{count} ohne Kategorie"
+        review_all: "Alle prüfen"
+        more: "… und %{count} weitere"
       cashflow_preview:
         opt_in_title: "Neues Diagramm anzeigen"
         opt_in_description: "Vergleiche ein experimentelles Sankey-Diagramm mit dem Diagramm oben. Du kannst es jederzeit wieder ausschalten."
@@ -162,8 +219,10 @@ de:
       widget_size:
         auto: Auto
         compact: Kompakt
-        full: Voll
+        third: Drittel
         half: Halb
+        two_thirds: "2/3"
+        full: Voll
         height_label: Höhe
         label: Größe anpassen
         tall: Hoch

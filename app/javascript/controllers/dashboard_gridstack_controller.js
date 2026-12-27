@@ -10,20 +10,20 @@ import {
   repackPlacement,
 } from "utils/dashboard_grid_layout";
 
-// Free-form drag / resize grid for the dashboard in customize mode on the 2xl
-// breakpoint and up. The server renders each section wrapper with gs-x/gs-y
-// gs-w (falling back to col_span for the width when nothing is saved yet);
-// this controller hands GridStack the run-time behavior: drag from a card's
-// header to move it, drag an edge/corner to resize it (grid-snapped), and
-// neighbors compact around the result (engine mode "top" packs the grid
-// downward rather than floating cards behind others).
+// Free-form drag / resize grid for the dashboard in customize mode on
+// desktop-width viewports. The server renders each section wrapper with
+// gs-x/gs-y gs-w (falling back to col_span for the width when nothing is
+// saved yet); this controller hands GridStack the run-time behavior: drag from
+// a card's header to move it, drag an edge/corner to resize it
+// (grid-snapped), and neighbors compact around the result (engine mode
+// "top" packs the grid downward rather than floating cards behind others).
 //
-// Below 1536px it never initializes; the CSS grid together with the
-// sortable-list controller (native drop / keyboard reorder) and the masonry
-// stay authoritative — the masonry is inert here anyway, since in customize
-// mode the container is single-column until the grid takes over. Non-customize
-// mode never mounts this controller at all.
-const TWO_XL_MEDIA = "(min-width: 1536px)";
+// Below the desktop threshold (1210px) it never initializes; the CSS grid
+// together with the sortable-list controller (native drop / keyboard
+// reorder) and the masonry stay authoritative — the masonry is inert here
+// anyway, since in customize mode the container is single-column until the
+// grid takes over. Non-customize mode never mounts this controller at all.
+const DESKTOP_MEDIA = "(min-width: 1210px)";
 
 // Keyboard resize: Alt+Arrow keys resize the focused card, where Enter with
 // plain arrow keys (the existing sortable-list grasp) still moves it. Alt is
@@ -60,9 +60,9 @@ export default class extends Controller {
     // height is re-derived whenever its rows change.
     this.growBases = new Map();
 
-    this.twoXL = window.matchMedia(TWO_XL_MEDIA);
+    this.breakpointMedia = window.matchMedia(DESKTOP_MEDIA);
     this.onMediaChange = this.onMediaChange.bind(this);
-    this.twoXL.addEventListener("change", this.onMediaChange);
+    this.breakpointMedia.addEventListener("change", this.onMediaChange);
 
     this.element.addEventListener("sortable:reordered", this.onReordered);
     this.element.addEventListener(
@@ -70,11 +70,11 @@ export default class extends Controller {
       this.onWidgetLayout,
     );
 
-    if (this.twoXL.matches) this.activate();
+    if (this.breakpointMedia.matches) this.activate();
   }
 
   disconnect() {
-    this.twoXL?.removeEventListener("change", this.onMediaChange);
+    this.breakpointMedia?.removeEventListener("change", this.onMediaChange);
     this.element.removeEventListener("sortable:reordered", this.onReordered);
     this.element.removeEventListener(
       "dashboard-widget-size:layout",
@@ -174,11 +174,11 @@ export default class extends Controller {
   // change): the fresh server state is the truth; rebuild the live grid.
   refresh() {
     this.deactivate();
-    if (this.twoXL.matches) this.activate();
+    if (this.breakpointMedia.matches) this.activate();
   }
 
   onMediaChange() {
-    this.twoXL.matches ? this.activate() : this.deactivate();
+    this.breakpointMedia.matches ? this.activate() : this.deactivate();
   }
 
   containerVars() {

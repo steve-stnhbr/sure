@@ -93,6 +93,10 @@ class DashboardCustomizeTest < ApplicationSystemTestCase
         "net_worth_chart" => { "col_span" => "full" }
       }
     })
+    # Below the desktop threshold (1210px) the grid never initializes, so the
+    # server-rendered mapping is the whole story; above it GridStack repacks
+    # and rewrites the attributes it is reading here.
+    page.current_window.resize_to(1100, 1000)
 
     visit root_path(customize: true)
 
@@ -112,6 +116,32 @@ class DashboardCustomizeTest < ApplicationSystemTestCase
 
     # The Sankey carries a height floor (min_height 384px -> 5 rows).
     assert_equal "5", find("[gs-id='cashflow_sankey']")["gs-min-h"]
+  end
+
+  test "customize mode offers four widths and saves the choice in columns" do
+    sign_in @user
+    @user.update_dashboard_preferences({
+      "dashboard_two_column" => true,
+      "dashboard_section_layout" => {
+        # Two thirds, saved as a column count; full, in the legacy wording.
+        "balance_sheet" => { "col_span" => 8 },
+        "investment_summary" => { "col_span" => "full" }
+      }
+    })
+    page.current_window.resize_to(1100, 1000)
+
+    visit root_path(customize: true)
+
+    assert_equal "8", find("[gs-id='balance_sheet']")["gs-w"]
+    assert_equal "12", find("[gs-id='investment_summary']")["gs-w"]
+
+    # The menu offers four widths and marks the saved one: two thirds for the
+    # balance sheet, full for the investment summary.
+    %w[balance_sheet investment_summary].each do |key|
+      assert_equal %w[4 6 8 12], all("section[data-section-key='#{key}'] button[data-columns]", visible: :all).map { |button| button["data-columns"] }
+    end
+    assert_selector "section[data-section-key='balance_sheet'] .segmented-control__segment--active[data-columns='8']", count: 1, visible: :all
+    assert_selector "section[data-section-key='investment_summary'] .segmented-control__segment--active[data-columns='12']", count: 1, visible: :all
   end
 
   test "a grid layout change saves the widget coordinates" do

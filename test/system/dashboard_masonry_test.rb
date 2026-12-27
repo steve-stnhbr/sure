@@ -9,7 +9,7 @@ class DashboardMasonryTest < ApplicationSystemTestCase
     # briefly collapses the grid, the scrollbar goes and every card widens).
     hidden = PagesController::DASHBOARD_SECTION_LAYOUTS.keys - %w[balance_sheet investment_summary]
     @user.update!(preferences: (@user.preferences || {}).merge("dashboard_two_column" => true, "hidden_sections" => hidden))
-    # Wide enough for the 2xl breakpoint, where the dashboard packs into two columns.
+    # Wide enough for the desktop breakpoint (1210px), where the dashboard packs into two columns.
     page.current_window.resize_to(1700, 2400)
     sign_in @user
   end

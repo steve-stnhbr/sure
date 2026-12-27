@@ -1,0 +1,50 @@
+<%# locals: (subscriptions:, analysis:) %>
+
+<%# The Abos summary: the family's monthly subscription cost up front, the
+    biggest series underneath, then the drill-through to the subscriptions
+    segment for the full list, its advisories and its own numbers. The
+    analysis is the same one the subscriptions page builds, so this card and
+    that page never disagree. %>
+<div id="subscriptions-summary" class="px-4 pb-4 pt-2 flex flex-col gap-4">
+  <div class="flex items-end justify-between gap-4">
+    <%= render DS::Stat.new(
+          label: t(".monthly"),
+          value: format_money(analysis.monthly || Money.new(0, Current.family.currency))
+        ) %>
+    <p class="text-sm text-secondary shrink-0">
+      <%= t(".series_count", count: subscriptions.size) %>
+    </p>
+  </div>
+
+  <% if analysis.top.any? || analysis.unconvertible.positive? %>
+    <div class="bg-container-inset rounded-xl p-1">
+      <div class="px-4 py-2 flex items-center justify-between uppercase text-xs font-medium text-secondary">
+        <p><%= t(".top") %></p>
+
+        <%= render DS::Link.new(
+              text: t(".see_all"),
+              href: bills_path(view: "subscriptions"),
+              variant: "ghost",
+              size: "sm",
+              frame: "_top",
+              class: "normal-case"
+            ) %>
+      </div>
+
+      <div class="shadow-border-xs rounded-lg bg-container text-sm">
+        <% analysis.top.first(4).each_with_index do |row, index| %>
+          <div class="<%= "border-t border-bordered" if index.positive? %> flex items-center justify-between gap-4 px-4 py-2">
+            <p class="min-w-0 font-medium truncate"><%= row.series.name %></p>
+            <p class="shrink-0 font-medium privacy-sensitive"><%= format_money(row.monthly) %></p>
+          </div>
+        <% end %>
+
+        <% if analysis.unconvertible.positive? %>
+          <div class="border-t border-bordered px-4 py-2 text-xs text-secondary">
+            <%= t(".unconvertible", count: analysis.unconvertible) %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+</div>

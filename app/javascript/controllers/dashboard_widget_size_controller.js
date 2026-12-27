@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus";
-import { gridRowsForPx } from "utils/dashboard_grid_layout";
+import { GRID_COLUMNS, gridRowsForPx } from "utils/dashboard_grid_layout";
 
 // Per-widget layout picker (mounted on the <details> menu). Optimistically applies
 // the choice for instant feedback, then persists it fire-and-forget — mirroring how
@@ -7,8 +7,9 @@ import { gridRowsForPx } from "utils/dashboard_grid_layout";
 //
 //   - Height: sets the `--dash-widget-h` CSS var; the chart redraws via its own
 //     ResizeObserver and dashboard-masonry re-packs from the height change.
-//   - Width: toggles the `2xl:col-span-2` class; the CSS grid re-flows and a
-//     synthetic resize nudges dashboard-masonry to re-pack.
+//   - Width: saves the chosen column count. Outside customize mode a
+//     full-width choice toggles the `min-[1210px]:col-span-2` class and the
+//     CSS grid re-flows; in the customize grid the drag grid applies it.
 export default class extends Controller {
   static values = { sectionKey: String };
 
@@ -37,20 +38,23 @@ export default class extends Controller {
     this._markSelected(event.currentTarget);
     this.element.open = false;
     this._save({ height: preset });
-    // The 2xl customize grid is also live while this menu is open.
+    // The desktop customize grid is also live while this menu is open.
     this._notifyGrid({ h: gridRowsForPx(Number(height)) });
   }
 
   selectWidth(event) {
-    const { colSpan } = event.currentTarget.dataset;
+    const columns = Number(event.currentTarget.dataset.columns);
     const section = this._section();
     if (section) {
-      section.classList.toggle("2xl:col-span-2", colSpan === "full");
+      section.classList.toggle(
+        "min-[1210px]:col-span-2",
+        columns === GRID_COLUMNS,
+      );
     }
     this._markSelected(event.currentTarget);
     this.element.open = false;
-    this._save({ col_span: colSpan });
-    this._notifyGrid({ w: colSpan === "full" ? 12 : 6 });
+    this._save({ col_span: columns });
+    this._notifyGrid({ w: columns });
     // Width change re-flows the grid; nudge dashboard-masonry to re-pack.
     window.dispatchEvent(new Event("resize"));
   }
